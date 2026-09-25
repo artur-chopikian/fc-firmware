@@ -1,0 +1,36 @@
+# Local-only docs: plan, hardware notes, pinout reference, history backup
+docs/
+
+# Agent instructions, local for now
+AGENTS.md
+CLAUDE.md
+
+# Build output
+build/
+cmake-build-*/
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+*.d
+
+# Flight logs (ArduPilot dataflash, blackbox)
+logs/
+*.bbl
+
+# Editors and tools
+.idea/
+*.iml
+.vscode/
+.cache/
+.claude/settings.local.json
+
+# Python helpers
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
