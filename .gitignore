@@ -5,6 +5,9 @@ docs/
 AGENTS.md
 CLAUDE.md
 
+# Output of the backup/tools scripts run from the IDE
+dumps/
+
 # Build output
 build/
 cmake-build-*/

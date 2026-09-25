@@ -1,8 +1,9 @@
 """Read every parameter and the on-board log list from an ArduPilot FC over MAVLink."""
-import struct, sys, time
+import os, struct, sys, time
 from pymavlink import mavutil
 
 port, out = sys.argv[1], sys.argv[2]
+os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 m = mavutil.mavlink_connection(port, baud=115200)
 hb = m.wait_heartbeat(timeout=10)
 if hb is None:
