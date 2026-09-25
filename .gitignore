@@ -24,7 +24,9 @@ logs/
 
 # Editors and tools
 .idea/
+.idea.old/
 *.iml
+*.iml.old
 .vscode/
 .cache/
 .claude/settings.local.json
