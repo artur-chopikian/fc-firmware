@@ -1,0 +1,2 @@
+# Backup files are stored byte for byte, never line-ending converted
+backup/** -text
