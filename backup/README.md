@@ -7,11 +7,11 @@ running ArduCopter **4.7.1** (commit `dbe79216`).
 |-----------------|----------------------------------------------------------------------------------|
 | `firmware/`     | official ArduCopter 4.7.1 build for MatekH743, the same commit the FC was running |
 | `params/`       | all 1283 parameters read live from the FC, calibrations included                 |
-| `logs/`         | the 11 dataflash logs from the SD card, with `SHA256SUMS`, verified against a fresh MAVFTP read |
+| `logs/`         | the 13 dataflash logs from the SD card, with `SHA256SUMS`, verified against a fresh MAVFTP read |
 | `sd/`           | everything else on the SD card and the FC's virtual file system, read over MAVFTP; `sd/listing.txt` is the full listing |
 | `dfu/`          | 2 MB flash dump and option bytes, read through ST's ROM bootloader over USB DFU  |
 | `configurator/` | ArduPilot Methodic Configurator vehicle folder — **history only, outdated**      |
-| `tools/`        | the scripts that read `params/` (`fc_dump.py`) and `sd/` (`sd_list.py`, `sd_get.py`) |
+| `tools/`        | the scripts that read `params/` (`fc_dump.py`) and `sd/` (`sd_list.py`, `sd_get.py`), and `flash_map.py`, which draws a flash dump |
 
 ## Restore the board
 
@@ -54,7 +54,11 @@ hex: `STM32_Programmer_CLI -c port=usb1 -w dfu/flash-2026-09-25.bin 0x08000000 -
 
 - `params/*.params` is QGroundControl's format; `params/*.param` is `NAME,value` for Mission Planner and the
   Methodic Configurator.
-- Log `log_N` is on-board log id `N+1`, `APM/LOGS/0000000{N+1}.BIN` on the SD card.
+- Log `log_N` is on-board log id `N+1`: `APM/LOGS/000000NN.BIN` on the SD card, with the id zero-padded to 8 digits.
+- `log_10` has the longest steady hover (21 s) and raw primary gyro at 2 kHz; everything else there is 10 Hz.
+- `log_11` (a ground arm) and `log_12` (a 50 s hover) were recorded with `LOG_BITMASK = 3020507` for replay
+  data: RATE, PID and IMU at 400 Hz, raw gyro and accel of both IMUs at full rate. `params/` holds the normal
+  `145374`.
 - `sd/@SYS/storage.bin` is the 32 KB parameter storage; `sd/APM/STRG_BAK/` holds ArduPilot's copy of it from
   each of the last 77 boots.
 - `sd/@ROMFS/` is what the firmware carries inside it: the 4.7.1 bootloader, OSD fonts, `hwdef.dat`.
