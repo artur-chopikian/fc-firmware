@@ -34,3 +34,6 @@ venv/
 
 # OS
 .DS_Store
+
+# The ArduPilot backup is kept in git, binaries included
+!backup/**

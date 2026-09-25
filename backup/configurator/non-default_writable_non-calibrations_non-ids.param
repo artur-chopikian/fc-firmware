@@ -1,0 +1,104 @@
+ACRO_Y_RATE,166.5
+AHRS_TRIM_X,-0.014785
+AHRS_TRIM_Y,0.001214
+ATC_ACC_P_MAX,1935  # Derived from vehicle component editor propeller size
+ATC_ACC_R_MAX,1935  # Derived from vehicle component editor propeller size
+ATC_ACC_Y_MAX,333  # Derived from vehicle component editor propeller size
+ATC_ANG_YAW_P,5.5  # Derived from vehicle component editor propeller size
+ATC_RAT_PIT_D,0.002
+ATC_RAT_PIT_FLTD,30  # INS_GYRO_FILTER / 2
+ATC_RAT_PIT_FLTT,57.5  # INS_GYRO_FILTER / 2
+ATC_RAT_RLL_D,0.001
+ATC_RAT_RLL_FLTD,30  # INS_GYRO_FILTER / 2
+ATC_RAT_RLL_FLTT,57.5  # INS_GYRO_FILTER / 2
+ATC_RAT_YAW_FLTD,0  # Initial value, will be improved at a later step
+ATC_RAT_YAW_FLTE,2  # Initial value, will be improved at a later step
+ATC_RAT_YAW_FLTT,57.5  # INS_GYRO_FILTER / 2
+BATT_ARM_VOLT,22.200001  # Only arm above this voltage, to avoid taking off with insufficient battery capacity
+BATT_CAPACITY,1300  # Total battery capacity specified in the component editor
+BATT_CRT_VOLT,19.799999  # Critical failsafe voltage x nr. of cells
+BATT_FS_CRT_ACT,1  # Land ASAP
+BATT_FS_LOW_ACT,1  # Return and land at home or rally point
+BATT_FS_VOLTSRC,1
+BATT_LOW_VOLT,21  # Low failsafe voltage x nr. of cells
+COMPASS_ENABLE,0
+FLTMODE6,2
+FRAME_CLASS,1  # Selected in the component editor
+FRAME_TYPE,12
+FS_THR_ENABLE,3
+FS_THR_VALUE,950
+GPS1_TYPE,0  # Defined in component editor
+INS_ACCEL_FILTER,10  # The default is 20Hz but that is too high in most situations
+INS_GYRO_FILTER,80  # Derived from vehicle component editor propeller size
+INS_HNTCH_ATT,30
+INS_HNTCH_BW,65
+INS_HNTCH_ENABLE,1
+INS_HNTCH_FM_RAT,0.7
+INS_HNTCH_FREQ,270
+INS_HNTCH_HMNCS,3
+INS_HNTCH_OPTS,2
+INS_HNTCH_REF,0.2
+INS_RAW_LOG_OPT,9  # Gyro raw logging no longer required, notch filter setup is complete, this reduces processor load and log file size
+LOG_BITMASK,145374  # Add Navigation logging
+LOG_FILE_DSRMROT,1  # One .bin log file per flight, not per battery/reboot
+MOT_BAT_VOLT_MAX,25.200001  # Scale the PIDs up when battery voltage is below this threshold
+MOT_BAT_VOLT_MIN,18  # Scale the PIDs up when battery voltage is above this threshold
+MOT_PWM_TYPE,6  # Specified in component editor window
+MOT_SPIN_ARM,0.05
+MOT_SPIN_MAX,0.9
+MOT_SPIN_MIN,0.1
+MOT_SPOOL_TIME,0.2
+MOT_THST_EXPO,0.41  # Derived from vehicle component editor propeller size
+MOT_THST_HOVER,0.2  # Hover learn will improve this initial guess
+QUIK_ENABLE,1  # Use VTOL-Quicktune lua script to estimate a good PID starting values
+QUIK_GAIN_MARGIN,70
+QUIK_MAX_REDUCE,25
+QUIK_OSC_SMAX,3
+RC_OPTIONS,8736
+RC1_MAX,2000
+RC1_MIN,1000
+RC10_MAX,2000
+RC10_MIN,1000
+RC11_MAX,2000
+RC11_MIN,1000
+RC12_MAX,2000
+RC12_MIN,1000
+RC13_MAX,2000
+RC13_MIN,1000
+RC14_MAX,2000
+RC14_MIN,1000
+RC15_MAX,2000
+RC15_MIN,1000
+RC16_MAX,2000
+RC16_MIN,1000
+RC2_MAX,2000
+RC2_MIN,1000
+RC2_REVERSED,1
+RC3_MAX,2000
+RC3_MIN,1000
+RC3_TRIM,1000
+RC4_MAX,2000
+RC4_MIN,1000
+RC5_MAX,2000
+RC5_MIN,1000
+RC6_MAX,2000
+RC6_MIN,1000
+RC6_OPTION,153
+RC7_MAX,2000
+RC7_MIN,1000
+RC8_MAX,2000
+RC8_MIN,1000
+RC9_MAX,2000
+RC9_MIN,1000
+RSSI_TYPE,3
+SCR_ENABLE,1  # Use lua scripting for MagFit flight path automation
+SERIAL3_PROTOCOL,23
+SERIAL4_PROTOCOL,-1
+SERVO_BLH_AUTO,1
+SERVO_BLH_MASK,15
+SERVO_BLH_RVMASK,9
+SERVO_DSHOT_ESC,1
+SERVO1_FUNCTION,33
+SERVO2_FUNCTION,34
+SERVO3_FUNCTION,35
+SERVO4_FUNCTION,36

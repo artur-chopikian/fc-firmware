@@ -1,0 +1,4 @@
+FS_THR_VALUE,950
+RC_OPTIONS,8736
+RC_PROTOCOLS,1  # Selected in the component editor
+RSSI_TYPE,3
