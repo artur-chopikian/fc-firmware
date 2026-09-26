@@ -53,6 +53,10 @@ static volatile uint32_t ticks = 0;
 static volatile int16_t gx = 0;
 static volatile int16_t gy = 0;
 static volatile int16_t gz = 0;
+
+static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
+static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
+static volatile uint32_t max_cyc = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -68,6 +72,16 @@ void PeriphCommonClock_Config(void);
 /* USER CODE BEGIN 0 */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     if (htim->Instance == TIM6) {
+        const uint32_t now = DWT->CYCCNT;
+        const uint32_t interval = now - last_cyc;
+        last_cyc = now;
+        if (interval < min_cyc) {
+            min_cyc = interval;
+        }
+        if (interval > max_cyc) {
+            max_cyc = interval;
+        }
+
         ticks++;
         int16_t x, y, z;
         imu_read_gyro(&x, &y, &z);
@@ -114,6 +128,9 @@ int main(void) {
     MX_TIM6_Init();
     /* USER CODE BEGIN 2 */
     imu_init();
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
+    DWT->CYCCNT = 0; // start counting from zero
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
     HAL_TIM_Base_Start_IT(&htim6);
     /* USER CODE END 2 */
 
@@ -126,9 +143,12 @@ int main(void) {
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
-            const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n",
-                                     gx / 16.4, gy / 16.4, gz / 16.4);
+            const int len = snprintf(text, sizeof text, "min=%.2f max=%.2f us  gx=%.2f gy=%.2f gz=%.2f dps\r\n",
+                                     min_cyc / 480.0, max_cyc / 480.0, gx / 16.4, gy / 16.4, gz / 16.4);
             CDC_Transmit_FS((uint8_t *) text, len);
+
+            min_cyc = 0xFFFFFFFF;
+            max_cyc = 0;
         }
     }
     /* USER CODE END 3 */
