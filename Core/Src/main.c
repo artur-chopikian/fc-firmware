@@ -47,8 +47,9 @@
 
 /* USER CODE BEGIN PV */
 static char text[64];
-static const uint8_t GYRO_CONFIG0 = 0x4F;
+static const uint8_t ACCEL_CONFIG0 = 0x50;
 static const uint8_t PWR_MGMT0 = 0x4E;
+static const uint8_t GYRO_CONFIG0 = 0x4F;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -122,6 +123,9 @@ int main(void) {
 
     imu_write(GYRO_CONFIG0, 0x05);
     HAL_Delay(500);
+
+    imu_write(ACCEL_CONFIG0, 0x06);
+    HAL_Delay(500);
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -130,7 +134,7 @@ int main(void) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        const uint8_t rx = imu_read(GYRO_CONFIG0);
+        const uint8_t rx = imu_read(ACCEL_CONFIG0);
         const int len = snprintf(text, sizeof text, "rx=%02X\r\n", rx);
         CDC_Transmit_FS((uint8_t *) text, len);
 
