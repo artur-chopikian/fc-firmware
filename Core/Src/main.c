@@ -26,6 +26,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include "usbd_cdc_if.h"
+#include "imu.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,9 +48,7 @@
 
 /* USER CODE BEGIN PV */
 static char text[64];
-static const uint8_t ACCEL_CONFIG0 = 0x50;
-static const uint8_t PWR_MGMT0 = 0x4E;
-static const uint8_t GYRO_CONFIG0 = 0x4F;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -63,25 +62,6 @@ void PeriphCommonClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-void imu_write(uint8_t reg, uint8_t value) {
-    const uint8_t tx[2] = {reg & 0x7F, value}; // bit 7 = 0 means write
-    uint8_t rx[2];
-
-    HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
-    HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
-}
-
-uint8_t imu_read(uint8_t reg) {
-    const uint8_t tx[2] = {reg | 0x80, 0x00}; // bit 7 = 1 means read; the second byte only clocks the answer out
-    uint8_t rx[2];
-
-    HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
-    HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
-
-    return rx[1];
-}
 
 /* USER CODE END 0 */
 
@@ -118,14 +98,7 @@ int main(void) {
     MX_USB_DEVICE_Init();
     MX_SPI1_Init();
     /* USER CODE BEGIN 2 */
-    imu_write(PWR_MGMT0, 0x0F);
-    HAL_Delay(500);
-
-    imu_write(GYRO_CONFIG0, 0x05);
-    HAL_Delay(500);
-
-    imu_write(ACCEL_CONFIG0, 0x06);
-    HAL_Delay(500);
+    imu_init();
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -134,8 +107,10 @@ int main(void) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        const uint8_t rx = imu_read(ACCEL_CONFIG0);
-        const int len = snprintf(text, sizeof text, "rx=%02X\r\n", rx);
+        int16_t gx, gy, gz;
+        imu_read_gyro(&gx, &gy, &gz);
+
+        const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n", gx / 16.4, gy / 16.4, gz / 16.4);
         CDC_Transmit_FS((uint8_t *) text, len);
 
         HAL_Delay(500);
