@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "spi.h"
+#include "tim.h"
 #include "usb_device.h"
 #include "gpio.h"
 
@@ -47,8 +48,11 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static char text[64];
-
+static char text[128];
+static volatile uint32_t ticks = 0;
+static volatile int16_t gx = 0;
+static volatile int16_t gy = 0;
+static volatile int16_t gz = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -62,6 +66,16 @@ void PeriphCommonClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM6) {
+        ticks++;
+        int16_t x, y, z;
+        imu_read_gyro(&x, &y, &z);
+        gx = x;
+        gy = y;
+        gz = z;
+    }
+}
 
 /* USER CODE END 0 */
 
@@ -97,8 +111,10 @@ int main(void) {
     MX_GPIO_Init();
     MX_USB_DEVICE_Init();
     MX_SPI1_Init();
+    MX_TIM6_Init();
     /* USER CODE BEGIN 2 */
     imu_init();
+    HAL_TIM_Base_Start_IT(&htim6);
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -107,13 +123,13 @@ int main(void) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        int16_t gx, gy, gz;
-        imu_read_gyro(&gx, &gy, &gz);
-
-        const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n", gx / 16.4, gy / 16.4, gz / 16.4);
-        CDC_Transmit_FS((uint8_t *) text, len);
-
-        HAL_Delay(500);
+        static uint32_t last_ms = 0;
+        if (HAL_GetTick() - last_ms >= 1000) {
+            last_ms += 1000;
+            const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n",
+                                     gx / 16.4, gy / 16.4, gz / 16.4);
+            CDC_Transmit_FS((uint8_t *) text, len);
+        }
     }
     /* USER CODE END 3 */
 }
