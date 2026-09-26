@@ -141,9 +141,9 @@ int main(void) {
 
         /* USER CODE BEGIN 3 */
         static uint32_t last_ms = 0;
-        if (HAL_GetTick() - last_ms >= 1000) {
-            last_ms += 1000;
-            const int len = snprintf(text, sizeof text, "min=%.2f max=%.2f us  gx=%.2f gy=%.2f gz=%.2f dps\r\n",
+        if (HAL_GetTick() - last_ms >= 100) {
+            last_ms += 100;
+            const int len = snprintf(text, sizeof text, "min=%7.2f max=%7.2f us  gx=%+8.2f gy=%+8.2f gz=%+8.2f dps\r\n",
                                      min_cyc / 480.0, max_cyc / 480.0, gx / 16.4, gy / 16.4, gz / 16.4);
             CDC_Transmit_FS((uint8_t *) text, len);
 

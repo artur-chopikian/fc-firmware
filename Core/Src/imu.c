@@ -48,7 +48,11 @@ void imu_read_gyro(int16_t *gx, int16_t *gy, int16_t *gz) {
     HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
 
-    *gx = (int16_t) ((rx[1] << 8) | rx[2]);
-    *gy = (int16_t) ((rx[3] << 8) | rx[4]);
+    const int16_t raw_x = (int16_t) ((rx[1] << 8) | rx[2]);
+    const int16_t raw_y = (int16_t) ((rx[3] << 8) | rx[4]);
+
+    // The IMU is mounted yawed 180° on the board: X and Y flip, Z stays (checked by tilting, 2026-09-26)
+    *gx = (int16_t) -raw_x;
+    *gy = (int16_t) -raw_y;
     *gz = (int16_t) ((rx[5] << 8) | rx[6]);
 }
