@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "spi.h"
+#include "tim.h"
 #include "usb_device.h"
 #include "gpio.h"
 
@@ -47,8 +48,17 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-static char text[64];
+static char text[128];
+static volatile uint32_t ticks = 0;
 
+static volatile int16_t gx = 0, gy = 0, gz = 0;
+static volatile float gx_f = 0, gy_f = 0, gz_f = 0;
+
+static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
+
+static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
+static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
+static volatile uint32_t max_cyc = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -62,6 +72,30 @@ void PeriphCommonClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM6) {
+        const uint32_t now = DWT->CYCCNT;
+        const uint32_t interval = now - last_cyc;
+        last_cyc = now;
+        if (interval < min_cyc) {
+            min_cyc = interval;
+        }
+        if (interval > max_cyc) {
+            max_cyc = interval;
+        }
+
+        ticks++;
+        int16_t x, y, z;
+        imu_read_gyro(&x, &y, &z);
+        gx = x;
+        gy = y;
+        gz = z;
+
+        gx_f = gx_f + GYRO_LPF_ALPHA * (x - gx_f);
+        gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
+        gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
+    }
+}
 
 /* USER CODE END 0 */
 
@@ -97,8 +131,13 @@ int main(void) {
     MX_GPIO_Init();
     MX_USB_DEVICE_Init();
     MX_SPI1_Init();
+    MX_TIM6_Init();
     /* USER CODE BEGIN 2 */
     imu_init();
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
+    DWT->CYCCNT = 0; // start counting from zero
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
+    HAL_TIM_Base_Start_IT(&htim6);
     /* USER CODE END 2 */
 
     /* Infinite loop */
@@ -107,13 +146,16 @@ int main(void) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-        int16_t gx, gy, gz;
-        imu_read_gyro(&gx, &gy, &gz);
+        static uint32_t last_ms = 0;
+        if (HAL_GetTick() - last_ms >= 100) {
+            last_ms += 100;
+            const int len = snprintf(text, sizeof text, "min=%7.2f max=%7.2f us  gx=%+8.2f gxf=%+8.2f gy=%+8.2f gz=%+8.2f dps\r\n",
+                                     min_cyc / 480.0, max_cyc / 480.0, gx / 16.4, gx_f / 16.4f, gy / 16.4, gz / 16.4);
+            CDC_Transmit_FS((uint8_t *) text, len);
 
-        const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n", gx / 16.4, gy / 16.4, gz / 16.4);
-        CDC_Transmit_FS((uint8_t *) text, len);
-
-        HAL_Delay(500);
+            min_cyc = 0xFFFFFFFF;
+            max_cyc = 0;
+        }
     }
     /* USER CODE END 3 */
 }
