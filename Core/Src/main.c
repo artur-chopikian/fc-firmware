@@ -110,7 +110,7 @@ int main(void) {
         int16_t gx, gy, gz;
         imu_read_gyro(&gx, &gy, &gz);
 
-        const int len = snprintf(text, sizeof text, "gx=%d gy=%d gz=%d\r\n", gx, gy, gz);
+        const int len = snprintf(text, sizeof text, "gx=%.2f °/c gy=%.2f °/c gz=%.2f °/c\r\n", gx / 16.4, gy / 16.4, gz / 16.4);
         CDC_Transmit_FS((uint8_t *) text, len);
 
         HAL_Delay(500);
