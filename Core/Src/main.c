@@ -50,9 +50,11 @@
 /* USER CODE BEGIN PV */
 static char text[128];
 static volatile uint32_t ticks = 0;
-static volatile int16_t gx = 0;
-static volatile int16_t gy = 0;
-static volatile int16_t gz = 0;
+
+static volatile int16_t gx = 0, gy = 0, gz = 0;
+static volatile float gx_f = 0, gy_f = 0, gz_f = 0;
+
+static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
 
 static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
 static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
@@ -88,6 +90,10 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         gx = x;
         gy = y;
         gz = z;
+
+        gx_f = gx_f + GYRO_LPF_ALPHA * (x - gx_f);
+        gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
+        gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
     }
 }
 
@@ -143,8 +149,8 @@ int main(void) {
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 100) {
             last_ms += 100;
-            const int len = snprintf(text, sizeof text, "min=%7.2f max=%7.2f us  gx=%+8.2f gy=%+8.2f gz=%+8.2f dps\r\n",
-                                     min_cyc / 480.0, max_cyc / 480.0, gx / 16.4, gy / 16.4, gz / 16.4);
+            const int len = snprintf(text, sizeof text, "min=%7.2f max=%7.2f us  gx=%+8.2f gxf=%+8.2f gy=%+8.2f gz=%+8.2f dps\r\n",
+                                     min_cyc / 480.0, max_cyc / 480.0, gx / 16.4, gx_f / 16.4f, gy / 16.4, gz / 16.4);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
