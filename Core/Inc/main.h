@@ -59,6 +59,8 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define LED_GREEN_Pin GPIO_PIN_4
 #define LED_GREEN_GPIO_Port GPIOE
+#define IMU_CS_Pin GPIO_PIN_15
+#define IMU_CS_GPIO_Port GPIOC
 
 /* USER CODE BEGIN Private defines */
 
