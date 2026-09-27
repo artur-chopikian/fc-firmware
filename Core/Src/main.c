@@ -68,6 +68,7 @@ static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, 
 static uint8_t crsf_buff[64];
 static uint8_t crsf_pos = 0;
 static volatile uint32_t crsf_frames = 0;
+static volatile uint32_t crsf_bad_crc = 0;
 static volatile uint8_t crsf_type = 0;
 /* USER CODE END PV */
 
@@ -105,6 +106,22 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     }
 }
 
+static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
+    uint8_t crc = 0;
+    for (int i = 0; i < len; i++) {
+        const uint8_t b = data[i];
+        crc = crc ^ b;
+        for (int j = 0; j < 8; j++) {
+            if (crc & 0x80) {
+                crc = (crc << 1) ^ 0xD5;
+            } else {
+                crc = crc << 1;
+            }
+        }
+    }
+    return crc;
+}
+
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart->Instance == USART2) {
         if (huart->ErrorCode != HAL_UART_ERROR_NONE) {
@@ -123,8 +140,13 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
                 }
             }
             if (crsf_pos >= 2 && crsf_pos == crsf_buff[1] + 2) {
-                crsf_frames++;
-                crsf_type = crsf_buff[2];
+                const uint8_t len = crsf_buff[1];
+                if (crsf_crc8(&crsf_buff[2], len - 1) == crsf_buff[len + 1]) {
+                    crsf_type = crsf_buff[2];
+                    crsf_frames++;
+                } else {
+                    crsf_bad_crc++;
+                }
                 crsf_pos = 0;
             }
         }
@@ -196,8 +218,8 @@ int main(void)
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
-            const int len = snprintf(text, sizeof text, "frames=%lu type=%02X\r\n",
-                                     crsf_frames, crsf_type);
+            const int len = snprintf(text, sizeof text, "frames=%lu crsf_bad_crc=%lu type=%02X\r\n",
+                                     crsf_frames, crsf_bad_crc, crsf_type);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
