@@ -70,6 +70,7 @@ static uint8_t crsf_pos = 0;
 static volatile uint32_t crsf_frames = 0;
 static volatile uint32_t crsf_bad_crc = 0;
 static volatile uint8_t crsf_type = 0;
+static volatile uint16_t crsf_channels[16];
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -122,6 +123,24 @@ static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
     return crc;
 }
 
+static void crsf_unpack(const uint8_t *payload, uint16_t *channels) {
+    uint32_t bits = 0;
+    uint8_t nbits = 0, ch = 0;
+
+    for (size_t i = 0; i < 22; i++) {
+        bits = bits | (payload[i] << nbits);
+        nbits += 8;
+
+        while (nbits >= 11) {
+            const uint16_t result = bits & 0x7FF;
+            channels[ch] = result;
+            ch++;
+            bits = bits >> 11;
+            nbits -= 11;
+        }
+    }
+}
+
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart->Instance == USART2) {
         if (huart->ErrorCode != HAL_UART_ERROR_NONE) {
@@ -144,6 +163,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
                 if (crsf_crc8(&crsf_buff[2], len - 1) == crsf_buff[len + 1]) {
                     crsf_type = crsf_buff[2];
                     crsf_frames++;
+
+                    if (crsf_type == 0x16) {
+                        uint16_t channels[16];
+                        crsf_unpack(&crsf_buff[3], channels);
+                        for (uint8_t i = 0; i < 16; i++) {
+                            crsf_channels[i] = channels[i];
+                        }
+                    }
                 } else {
                     crsf_bad_crc++;
                 }
@@ -218,8 +245,10 @@ int main(void)
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
-            const int len = snprintf(text, sizeof text, "frames=%lu crsf_bad_crc=%lu type=%02X\r\n",
-                                     crsf_frames, crsf_bad_crc, crsf_type);
+            const int len = snprintf(text, sizeof text,
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u\r\n",
+                                     crsf_channels[0], crsf_channels[1], crsf_channels[2], crsf_channels[3],
+                                     crsf_channels[4]);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
