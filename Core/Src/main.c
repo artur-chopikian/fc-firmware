@@ -63,9 +63,12 @@ static volatile uint32_t max_cyc = 0;
 
 static uint8_t crsf_byte; // HAL puts each received byte here
 static volatile uint32_t crsf_count = 0; // bytes received so far
-static volatile uint8_t crsf_last = 0; // the last byte, to eyeball
 static volatile uint32_t crsf_errors = 0;
-static volatile uint32_t crsf_last_err = 0;   // HAL clears ErrorCode on restart, so keep a copy
+static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, so keep a copy
+static uint8_t crsf_buff[64];
+static uint8_t crsf_pos = 0;
+static volatile uint32_t crsf_frames = 0;
+static volatile uint8_t crsf_type = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -105,10 +108,27 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart->Instance == USART2) {
         if (huart->ErrorCode != HAL_UART_ERROR_NONE) {
-            crsf_last_err = huart->ErrorCode;   // read before Receive_IT clears it
+            crsf_last_err = huart->ErrorCode; // read before Receive_IT clears it
         }
+
         crsf_count++;
-        crsf_last = crsf_byte;
+
+        if (!(crsf_pos == 0 && crsf_byte != 0xC8)) {
+            crsf_buff[crsf_pos] = crsf_byte;
+            crsf_pos++;
+            if (crsf_pos == 2) {
+                const uint8_t len = crsf_byte;
+                if (len < 2 || len > 62) {
+                    crsf_pos = 0;
+                }
+            }
+            if (crsf_pos >= 2 && crsf_pos == crsf_buff[1] + 2) {
+                crsf_frames++;
+                crsf_type = crsf_buff[2];
+                crsf_pos = 0;
+            }
+        }
+
         HAL_UART_Receive_IT(&huart2, &crsf_byte, 1); // re-arm for the next byte
     }
 }
@@ -176,7 +196,8 @@ int main(void)
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
-            const int len = snprintf(text, sizeof text, "crsf=%lu last=%02X err=%lu code=%lX\r\n", crsf_count, crsf_last, crsf_errors, crsf_last_err);
+            const int len = snprintf(text, sizeof text, "frames=%lu type=%02X\r\n",
+                                     crsf_frames, crsf_type);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
