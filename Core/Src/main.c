@@ -71,6 +71,10 @@ static volatile uint32_t crsf_frames = 0;
 static volatile uint32_t crsf_bad_crc = 0;
 static volatile uint8_t crsf_type = 0;
 static volatile uint16_t crsf_channels[16];
+static volatile uint32_t crsf_last_ms;
+static volatile uint8_t crsf_link_ok;
+
+static const uint32_t CRSF_TIMEOUT_MS = 50;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -104,6 +108,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         gx_f = gx_f + GYRO_LPF_ALPHA * (x - gx_f);
         gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
         gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
+
+        crsf_link_ok = HAL_GetTick() - crsf_last_ms < CRSF_TIMEOUT_MS;
     }
 }
 
@@ -170,6 +176,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
                         for (uint8_t i = 0; i < 16; i++) {
                             crsf_channels[i] = channels[i];
                         }
+                        crsf_last_ms = HAL_GetTick();
                     }
                 } else {
                     crsf_bad_crc++;
@@ -246,9 +253,9 @@ int main(void)
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u\r\n",
                                      crsf_channels[0], crsf_channels[1], crsf_channels[2], crsf_channels[3],
-                                     crsf_channels[4]);
+                                     crsf_channels[4], crsf_link_ok);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
