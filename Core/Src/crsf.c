@@ -101,3 +101,7 @@ uint16_t crsf_channel(uint8_t i) {
 uint8_t crsf_link_ok(uint32_t now_ms) {
     return crsf_seen && (now_ms - crsf_last_ms < CRSF_TIMEOUT_MS); // unsigned subtraction survives the tick wrapping
 }
+
+uint16_t crsf_to_us(uint16_t v) {
+    return 1500 + 5 * (v - 992) / 8;
+}

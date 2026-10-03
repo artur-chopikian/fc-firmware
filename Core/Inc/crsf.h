@@ -12,4 +12,6 @@ uint16_t crsf_channel(uint8_t i);
 
 uint8_t crsf_link_ok(uint32_t now_ms);
 
+uint16_t crsf_to_us(uint16_t v);
+
 #endif
