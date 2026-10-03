@@ -39,6 +39,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/crsf.c
         Core/Inc/motors.h
         Core/Src/motors.c
+        Core/Inc/arming.h
+        Core/Src/arming.c
 )
 
 # Add STM32CubeMX generated sources

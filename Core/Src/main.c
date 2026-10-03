@@ -30,6 +30,7 @@
 #include "usbd_cdc_if.h"
 #include "imu.h"
 #include "crsf.h"
+#include "arming.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -102,7 +103,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
         gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
 
-        link_ok = crsf_link_ok(HAL_GetTick());
+        uint32_t now_ms = HAL_GetTick();
+        link_ok = crsf_link_ok(now_ms);
+        arming_update(now_ms);
     }
 }
 
@@ -188,9 +191,9 @@ int main(void)
 
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok);
+                                     crsf_channel(4), link_ok, arming_is_armed());
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
