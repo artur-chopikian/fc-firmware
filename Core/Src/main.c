@@ -31,6 +31,7 @@
 #include "imu.h"
 #include "crsf.h"
 #include "arming.h"
+#include "motors.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -106,6 +107,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         uint32_t now_ms = HAL_GetTick();
         link_ok = crsf_link_ok(now_ms);
         arming_update(now_ms);
+
+        if (arming_is_armed()) {
+          const uint16_t us = crsf_to_us(crsf_channel(2));
+          motors_set(us, us, us, us);
+        } else {
+          motors_stop();
+        }
     }
 }
 
@@ -194,9 +202,9 @@ int main(void)
 
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed());
+                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)));
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
