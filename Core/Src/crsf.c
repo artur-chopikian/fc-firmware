@@ -14,6 +14,7 @@ static volatile uint32_t crsf_bad_crc = 0;
 static volatile uint8_t crsf_type = 0;
 static volatile uint16_t crsf_channels[CRSF_CHANNEL_COUNT];
 static volatile uint32_t crsf_last_ms;
+static volatile uint8_t crsf_seen;
 
 static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
     uint8_t crc = 0;
@@ -82,6 +83,7 @@ void crsf_process_byte(uint8_t b, uint32_t now_ms) {
                 crsf_channels[i] = channels[i];
             }
             crsf_last_ms = now_ms;
+            crsf_seen = 1;
         }
     } else {
         crsf_bad_crc++;
@@ -97,5 +99,5 @@ uint16_t crsf_channel(uint8_t i) {
 }
 
 uint8_t crsf_link_ok(uint32_t now_ms) {
-    return now_ms - crsf_last_ms < CRSF_TIMEOUT_MS; // unsigned subtraction survives the tick wrapping
+    return crsf_seen && (now_ms - crsf_last_ms < CRSF_TIMEOUT_MS); // unsigned subtraction survives the tick wrapping
 }
