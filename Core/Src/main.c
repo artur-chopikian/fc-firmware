@@ -165,10 +165,13 @@ int main(void)
   MX_SPI1_Init();
   MX_TIM6_Init();
   MX_USART2_UART_Init();
+  MX_TIM5_Init();
   /* USER CODE BEGIN 2 */
-    imu_init();
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
-    DWT->CYCCNT = 0; // start counting from zero
+  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
+  imu_init();
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
+  DWT->CYCCNT = 0; // start counting from zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
     HAL_TIM_Base_Start_IT(&htim6);
     HAL_UART_Receive_IT(&huart2, &crsf_byte, 1);
@@ -182,6 +185,7 @@ int main(void)
     /* USER CODE BEGIN 3 */
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
+
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u\r\n",
