@@ -1,0 +1,101 @@
+#include "crsf.h"
+
+#define CRSF_MAX_FRAME 64   // longest CRSF frame; #define because a static const can't size an array in C
+
+static const uint8_t CRSF_SYNC = 0xC8; // address of the flight controller
+static const uint8_t CRSF_TYPE_RC_CHANNELS = 0x16;
+static const uint8_t CRSF_CRC_POLY = 0xD5;
+static const uint32_t CRSF_TIMEOUT_MS = 50; // ~12 frames at 250 Hz
+
+static uint8_t crsf_buff[CRSF_MAX_FRAME];
+static uint8_t crsf_pos = 0;
+static volatile uint32_t crsf_frames = 0;
+static volatile uint32_t crsf_bad_crc = 0;
+static volatile uint8_t crsf_type = 0;
+static volatile uint16_t crsf_channels[CRSF_CHANNEL_COUNT];
+static volatile uint32_t crsf_last_ms;
+
+static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
+    uint8_t crc = 0;
+    for (int i = 0; i < len; i++) {
+        crc = crc ^ data[i];
+        for (int j = 0; j < 8; j++) {
+            if (crc & 0x80) {
+                crc = (crc << 1) ^ CRSF_CRC_POLY;
+            } else {
+                crc = crc << 1;
+            }
+        }
+    }
+    return crc;
+}
+
+// 16 × 11-bit channels packed LSB first in 22 bytes
+static void crsf_unpack(const uint8_t *payload, uint16_t *channels) {
+    uint32_t bits = 0; // up to 10 leftover bits + 8 new ones = 18, too many for uint16_t
+    uint8_t nbits = 0, ch = 0;
+
+    for (uint8_t i = 0; i < 22; i++) {
+        bits = bits | (payload[i] << nbits);
+        nbits += 8;
+
+        while (nbits >= 11) {
+            channels[ch] = bits & 0x7FF;
+            ch++;
+            bits = bits >> 11;
+            nbits -= 11;
+        }
+    }
+}
+
+// Frame: [sync] [len] [type] [payload] [crc]; len counts type + payload + crc
+void crsf_process_byte(uint8_t b, uint32_t now_ms) {
+    if (crsf_pos == 0 && b != CRSF_SYNC) {
+        return; // not in a frame yet: wait for the sync byte
+    }
+
+    crsf_buff[crsf_pos] = b;
+    crsf_pos++;
+
+    if (crsf_pos == 2) {
+        const uint8_t len = b;
+        if (len < 2 || len > CRSF_MAX_FRAME - 2) {
+            crsf_pos = 0; // not a real frame; hunt for the next sync
+        }
+        return;
+    }
+
+    if (crsf_pos < 2 || crsf_pos != crsf_buff[1] + 2) {
+        return; // frame still incomplete
+    }
+
+    const uint8_t len = crsf_buff[1];
+    if (crsf_crc8(&crsf_buff[2], len - 1) == crsf_buff[len + 1]) {
+        crsf_type = crsf_buff[2];
+        crsf_frames++;
+
+        if (crsf_type == CRSF_TYPE_RC_CHANNELS) {
+            // Unpack into a local first: volatile can't be passed as a plain pointer
+            uint16_t channels[CRSF_CHANNEL_COUNT];
+            crsf_unpack(&crsf_buff[3], channels);
+            for (uint8_t i = 0; i < CRSF_CHANNEL_COUNT; i++) {
+                crsf_channels[i] = channels[i];
+            }
+            crsf_last_ms = now_ms;
+        }
+    } else {
+        crsf_bad_crc++;
+    }
+    crsf_pos = 0;
+}
+
+uint16_t crsf_channel(uint8_t i) {
+    if (i >= CRSF_CHANNEL_COUNT) {
+        return 0;
+    }
+    return crsf_channels[i];
+}
+
+uint8_t crsf_link_ok(uint32_t now_ms) {
+    return now_ms - crsf_last_ms < CRSF_TIMEOUT_MS; // unsigned subtraction survives the tick wrapping
+}

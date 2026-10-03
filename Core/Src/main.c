@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include "usbd_cdc_if.h"
 #include "imu.h"
+#include "crsf.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -49,13 +50,13 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
+
 static char text[128];
 static volatile uint32_t ticks = 0;
 
 static volatile int16_t gx = 0, gy = 0, gz = 0;
 static volatile float gx_f = 0, gy_f = 0, gz_f = 0;
-
-static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
 
 static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
 static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
@@ -65,16 +66,8 @@ static uint8_t crsf_byte; // HAL puts each received byte here
 static volatile uint32_t crsf_count = 0; // bytes received so far
 static volatile uint32_t crsf_errors = 0;
 static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, so keep a copy
-static uint8_t crsf_buff[64];
-static uint8_t crsf_pos = 0;
-static volatile uint32_t crsf_frames = 0;
-static volatile uint32_t crsf_bad_crc = 0;
-static volatile uint8_t crsf_type = 0;
-static volatile uint16_t crsf_channels[16];
-static volatile uint32_t crsf_last_ms;
-static volatile uint8_t crsf_link_ok;
 
-static const uint32_t CRSF_TIMEOUT_MS = 50;
+static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -109,41 +102,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
         gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
 
-        crsf_link_ok = HAL_GetTick() - crsf_last_ms < CRSF_TIMEOUT_MS;
-    }
-}
-
-static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
-    uint8_t crc = 0;
-    for (int i = 0; i < len; i++) {
-        const uint8_t b = data[i];
-        crc = crc ^ b;
-        for (int j = 0; j < 8; j++) {
-            if (crc & 0x80) {
-                crc = (crc << 1) ^ 0xD5;
-            } else {
-                crc = crc << 1;
-            }
-        }
-    }
-    return crc;
-}
-
-static void crsf_unpack(const uint8_t *payload, uint16_t *channels) {
-    uint32_t bits = 0;
-    uint8_t nbits = 0, ch = 0;
-
-    for (size_t i = 0; i < 22; i++) {
-        bits = bits | (payload[i] << nbits);
-        nbits += 8;
-
-        while (nbits >= 11) {
-            const uint16_t result = bits & 0x7FF;
-            channels[ch] = result;
-            ch++;
-            bits = bits >> 11;
-            nbits -= 11;
-        }
+        link_ok = crsf_link_ok(HAL_GetTick());
     }
 }
 
@@ -155,35 +114,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 
         crsf_count++;
 
-        if (!(crsf_pos == 0 && crsf_byte != 0xC8)) {
-            crsf_buff[crsf_pos] = crsf_byte;
-            crsf_pos++;
-            if (crsf_pos == 2) {
-                const uint8_t len = crsf_byte;
-                if (len < 2 || len > 62) {
-                    crsf_pos = 0;
-                }
-            }
-            if (crsf_pos >= 2 && crsf_pos == crsf_buff[1] + 2) {
-                const uint8_t len = crsf_buff[1];
-                if (crsf_crc8(&crsf_buff[2], len - 1) == crsf_buff[len + 1]) {
-                    crsf_type = crsf_buff[2];
-                    crsf_frames++;
-
-                    if (crsf_type == 0x16) {
-                        uint16_t channels[16];
-                        crsf_unpack(&crsf_buff[3], channels);
-                        for (uint8_t i = 0; i < 16; i++) {
-                            crsf_channels[i] = channels[i];
-                        }
-                        crsf_last_ms = HAL_GetTick();
-                    }
-                } else {
-                    crsf_bad_crc++;
-                }
-                crsf_pos = 0;
-            }
-        }
+        crsf_process_byte(crsf_byte, HAL_GetTick());
 
         HAL_UART_Receive_IT(&huart2, &crsf_byte, 1); // re-arm for the next byte
     }
@@ -254,8 +185,8 @@ int main(void)
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u\r\n",
-                                     crsf_channels[0], crsf_channels[1], crsf_channels[2], crsf_channels[3],
-                                     crsf_channels[4], crsf_link_ok);
+                                     crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
+                                     crsf_channel(4), link_ok);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
