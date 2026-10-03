@@ -36,7 +36,10 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Inc/imu.h
         Core/Src/imu.c
         Core/Inc/crsf.h
-        Core/Src/crsf.c)
+        Core/Src/crsf.c
+        Core/Inc/motors.h
+        Core/Src/motors.c
+)
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
