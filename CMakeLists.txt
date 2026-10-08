@@ -41,6 +41,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/motors.c
         Core/Inc/arming.h
         Core/Src/arming.c
+        Core/Inc/dshot.h
+        Core/Src/dshot.c
 )
 
 # Add STM32CubeMX generated sources
@@ -77,3 +79,11 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 )
 
 target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -u _printf_float)
+
+# STM32_Programmer_CLI chokes on the ELF's RAM segments over DFU, so flash a raw image instead
+add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+                $<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/${CMAKE_PROJECT_NAME}.bin
+        COMMAND ${CMAKE_OBJCOPY} -O ihex $<TARGET_FILE:${CMAKE_PROJECT_NAME}>
+                $<TARGET_FILE_DIR:${CMAKE_PROJECT_NAME}>/${CMAKE_PROJECT_NAME}.hex
+)

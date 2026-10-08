@@ -231,6 +231,14 @@ SECTIONS
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
   /* User_heap_stack section, used to check that there is enough RAM left */
+  /* DMA1/DMA2 live in domain D2 and cannot reach DTCMRAM, so their buffers go here */
+  .dma_buffer (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.dma_buffer)
+    . = ALIGN(4);
+  } >RAM_D2
+
   ._user_heap_stack (NOLOAD) :
   {
     . = ALIGN(8);

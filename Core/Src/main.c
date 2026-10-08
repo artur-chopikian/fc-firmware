@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
@@ -32,6 +33,7 @@
 #include "crsf.h"
 #include "arming.h"
 #include "motors.h"
+#include "dshot.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -108,12 +110,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         link_ok = crsf_link_ok(now_ms);
         arming_update(now_ms);
 
-        if (arming_is_armed()) {
-          const uint16_t us = crsf_to_us(crsf_channel(2));
-          motors_set(us, us, us, us);
-        } else {
-          motors_stop();
-        }
+        // if (arming_is_armed()) {
+        //   const uint16_t us = crsf_to_us(crsf_channel(2));
+        //   motors_set(us, us, us, us);
+        // } else {
+        //   motors_stop();
+        // }
     }
 }
 
@@ -172,6 +174,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_USB_DEVICE_Init();
   MX_SPI1_Init();
   MX_TIM6_Init();
@@ -179,8 +182,8 @@ int main(void)
   MX_TIM5_Init();
   MX_TIM8_Init();
   /* USER CODE BEGIN 2 */
-  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
-  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
+  // HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
+  // HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_3);
   imu_init();
@@ -197,14 +200,58 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+        // BLHeli_32 picks its input protocol from the signal present at power-up, so DShot has to be a
+        // continuous stream, not a burst. Idle frames are "motor stop"; commands are inserted into them.
+        //
+        // One-shot after boot: reverse this ESC's direction and save it to its EEPROM. The setting lives
+        // in the ESC, so it survives going back to plain PWM, which is the whole point of the detour.
+        static uint32_t last_frame_ms = 0;
+        static uint8_t seq_sent = 0;
+        static uint32_t save_done_ms = 0;
+        static uint32_t seq_start_ms = 0;
+        static uint8_t seq_runs = 0;
+
+        if (HAL_GetTick() != last_frame_ms) {
+            last_frame_ms = HAL_GetTick();
+
+            // Repeat every 10 s: the ESC only listens once it has power, and the battery may well be
+            // plugged in after the board has booted. Commands 20/21 set the direction outright rather
+            // than toggling it, so running the sequence again changes nothing.
+            if (seq_sent >= 12 && last_frame_ms - seq_start_ms >= 10000) {
+                seq_start_ms = last_frame_ms;
+                seq_sent = 0;
+                save_done_ms = 0;
+            }
+
+            uint16_t value = DSHOT_CMD_MOTOR_STOP;
+            if (last_frame_ms >= 3000 && seq_sent < 12) { // 3 s of idle frames first, so the ESC has settled
+                value = seq_sent < 6 ? DSHOT_CMD_SPIN_DIRECTION_REVERSED : DSHOT_CMD_SAVE_SETTINGS;
+                seq_sent++;
+                if (seq_sent == 12) {
+                    save_done_ms = last_frame_ms;
+                    seq_start_ms = last_frame_ms;
+                    seq_runs++;
+                }
+            }
+
+            // The ESC needs a quiet line to commit the save; motor stop is itself a command, so send nothing
+            if (save_done_ms != 0 && last_frame_ms - save_done_ms < 50) {
+                continue;
+            }
+
+            HAL_TIM_PWM_Stop_DMA(&htim5, TIM_CHANNEL_1);
+            dshot_send(value, 0);
+        }
+
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
 
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u buf=%08lX seq=%u runs=%u\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)));
+                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
+                                     (unsigned long) dshot_buf_addr(), seq_sent, seq_runs);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
