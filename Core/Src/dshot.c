@@ -5,15 +5,15 @@
 #define DSHOT_BIT_1  600   // 75 % of 800 ticks
 #define DSHOT_BIT_0  300   // 37.5 % of 800 ticks
 
-// Bench probe. M3 (PA0) only reaches the ESC through a 1 mm connector no probe can grip, so for
-// measurement the frame goes out on TIM5_CH3 instead: same timer, same ARR, same DMA stream, but
-// the pin is PA2, the M5 pad, which has nothing attached to it. Set to 0 to drive the ESC again.
+// Bench probe. M3 is the board's S4 pad, and it only reaches the ESC through a 1 mm connector no
+// probe can grip, so for measurement the frame goes out on TIM5_CH4 instead: same timer, same ARR,
+// same DMA stream, but the pin is PA3, the open S6 pad. Set to 0 to drive the ESC again.
 #define DSHOT_PROBE 1
 
 #if DSHOT_PROBE
-#define DSHOT_CHANNEL TIM_CHANNEL_3
-#define DSHOT_CCER_EN TIM_CCER_CC3E
-#define DSHOT_CCR     CCR3
+#define DSHOT_CHANNEL TIM_CHANNEL_4
+#define DSHOT_CCER_EN TIM_CCER_CC4E
+#define DSHOT_CCR     CCR4
 #else
 #define DSHOT_CHANNEL TIM_CHANNEL_1
 #define DSHOT_CCER_EN TIM_CCER_CC1E
