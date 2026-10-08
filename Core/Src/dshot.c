@@ -5,6 +5,21 @@
 #define DSHOT_BIT_1  600   // 75 % of 800 ticks
 #define DSHOT_BIT_0  300   // 37.5 % of 800 ticks
 
+// Bench probe. M3 (PA0) only reaches the ESC through a 1 mm connector no probe can grip, so for
+// measurement the frame goes out on TIM5_CH3 instead: same timer, same ARR, same DMA stream, but
+// the pin is PA2, the M5 pad, which has nothing attached to it. Set to 0 to drive the ESC again.
+#define DSHOT_PROBE 1
+
+#if DSHOT_PROBE
+#define DSHOT_CHANNEL TIM_CHANNEL_3
+#define DSHOT_CCER_EN TIM_CCER_CC3E
+#define DSHOT_CCR     CCR3
+#else
+#define DSHOT_CHANNEL TIM_CHANNEL_1
+#define DSHOT_CCER_EN TIM_CCER_CC1E
+#define DSHOT_CCR     CCR1
+#endif
+
 // DMA1 lives in domain D2 and cannot reach DTCMRAM, where the linker puts everything by default
 static uint32_t dshot_buf[DSHOT_BUF_LEN] __attribute__((section(".dma_buffer")));
 
@@ -29,8 +44,8 @@ static void dshot_fill(uint16_t frame) {
     dshot_buf[18] = 0;
 }
 
-// Starts one frame on M3 (PA0, TIM5_CH1). DMA feeds the timer; the CPU is free
-// the moment this returns, and the frame is on the wire 63 us later.
+// Starts one frame on the channel DSHOT_PROBE selects. DMA feeds the timer; the CPU is
+// free the moment this returns, and the frame is on the wire 63 us later.
 HAL_StatusTypeDef dshot_send(uint16_t value, uint8_t telemetry) {
     dshot_fill(dshot_frame(value, telemetry));
 
@@ -42,12 +57,12 @@ HAL_StatusTypeDef dshot_send(uint16_t value, uint8_t telemetry) {
     HAL_DMA_Abort(htim5.hdma[TIM_DMA_ID_UPDATE]);
 
     __HAL_TIM_SET_COUNTER(&htim5, 0);
-    __HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_1, 0);
-    htim5.Instance->CCER |= TIM_CCER_CC1E;
+    __HAL_TIM_SET_COMPARE(&htim5, DSHOT_CHANNEL, 0);
+    htim5.Instance->CCER |= DSHOT_CCER_EN;
 
     const HAL_StatusTypeDef status = HAL_DMA_Start_IT(htim5.hdma[TIM_DMA_ID_UPDATE],
                                                       (uint32_t) dshot_buf,
-                                                      (uint32_t) &htim5.Instance->CCR1,
+                                                      (uint32_t) &htim5.Instance->DSHOT_CCR,
                                                       DSHOT_BUF_LEN);
     if (status != HAL_OK) {
         return status;
