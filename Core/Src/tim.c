@@ -214,7 +214,7 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
     /* TIM5 DMA Init */
     /* TIM5_CH1 Init */
     hdma_tim5_ch1.Instance = DMA1_Stream0;
-    hdma_tim5_ch1.Init.Request = DMA_REQUEST_TIM5_CH1;
+    hdma_tim5_ch1.Init.Request = DMA_REQUEST_TIM5_UP;
     hdma_tim5_ch1.Init.Direction = DMA_MEMORY_TO_PERIPH;
     hdma_tim5_ch1.Init.PeriphInc = DMA_PINC_DISABLE;
     hdma_tim5_ch1.Init.MemInc = DMA_MINC_ENABLE;
@@ -228,7 +228,7 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
       Error_Handler();
     }
 
-    __HAL_LINKDMA(tim_baseHandle,hdma[TIM_DMA_ID_CC1],hdma_tim5_ch1);
+    __HAL_LINKDMA(tim_baseHandle,hdma[TIM_DMA_ID_UPDATE],hdma_tim5_ch1);
 
   /* USER CODE BEGIN TIM5_MspInit 1 */
 

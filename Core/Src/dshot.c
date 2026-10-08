@@ -31,9 +31,31 @@ static void dshot_fill(uint16_t frame) {
 
 // Starts one frame on M3 (PA0, TIM5_CH1). DMA feeds the timer; the CPU is free
 // the moment this returns, and the frame is on the wire 63 us later.
-void dshot_send(uint16_t value, uint8_t telemetry) {
+HAL_StatusTypeDef dshot_send(uint16_t value, uint8_t telemetry) {
     dshot_fill(dshot_frame(value, telemetry));
-    HAL_TIM_PWM_Start_DMA(&htim5, TIM_CHANNEL_1, dshot_buf, DSHOT_BUF_LEN);
+
+    // Driven from the update event, not the compare event: an update happens exactly once per bit
+    // period whatever CCR holds, while a compare event can go missing when CCR is 0. Betaflight and
+    // ArduPilot both hang DShot off the update request for that reason.
+    __HAL_TIM_DISABLE(&htim5);
+    __HAL_TIM_DISABLE_DMA(&htim5, TIM_DMA_UPDATE);
+    HAL_DMA_Abort(htim5.hdma[TIM_DMA_ID_UPDATE]);
+
+    __HAL_TIM_SET_COUNTER(&htim5, 0);
+    __HAL_TIM_SET_COMPARE(&htim5, TIM_CHANNEL_1, 0);
+    htim5.Instance->CCER |= TIM_CCER_CC1E;
+
+    const HAL_StatusTypeDef status = HAL_DMA_Start_IT(htim5.hdma[TIM_DMA_ID_UPDATE],
+                                                      (uint32_t) dshot_buf,
+                                                      (uint32_t) &htim5.Instance->CCR1,
+                                                      DSHOT_BUF_LEN);
+    if (status != HAL_OK) {
+        return status;
+    }
+
+    __HAL_TIM_ENABLE_DMA(&htim5, TIM_DMA_UPDATE);
+    __HAL_TIM_ENABLE(&htim5);
+    return HAL_OK;
 }
 
 // Temporary: the DMA buffer must land in RAM_D2, which DMA1 can reach. Checked from the running board.

@@ -2,6 +2,7 @@
 #define DSHOT_H
 
 #include <stdint.h>
+#include "stm32h7xx_hal.h"
 
 // Special commands. They are only acted on while the motor is stopped, and the ones
 // used here have to arrive six times in a row before the ESC does anything.
@@ -13,7 +14,8 @@
 
 uint16_t dshot_frame(uint16_t value, uint8_t telemetry);
 
-void dshot_send(uint16_t value, uint8_t telemetry);
+// Returns what HAL made of the transfer: a silent HAL_BUSY looks exactly like a dead ESC
+HAL_StatusTypeDef dshot_send(uint16_t value, uint8_t telemetry);
 
 uint32_t dshot_buf_addr(void);
 

@@ -205,26 +205,21 @@ int main(void) {
         //
         // One-shot after boot: reverse this ESC's direction and save it to its EEPROM. The setting lives
         // in the ESC, so it survives going back to plain PWM, which is the whole point of the detour.
+#define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
+#define DSHOT_SPIN_VALUE 450    // throttle starts at 48; this is ~20 % of the range
 #define DSHOT_CMD_REPEATS 10          // Betaflight sends ten; six is the documented minimum
 #define DSHOT_SEQ_LEN (2 * DSHOT_CMD_REPEATS)
 
         static uint32_t last_frame_ms = 0;
         static uint16_t seq_sent = 0;
         static uint32_t save_done_ms = 0;
-        static uint32_t seq_start_ms = 0;
         static uint8_t seq_runs = 0;
+        static uint16_t last_value = 0;
+        static uint32_t frames_sent = 0;
+        static uint32_t frames_failed = 0;
 
         if (HAL_GetTick() != last_frame_ms) {
             last_frame_ms = HAL_GetTick();
-
-            // Repeat every 10 s: the ESC only listens once it has power, and the battery may well be
-            // plugged in after the board has booted. Commands 20/21 set the direction outright rather
-            // than toggling it, so running the sequence again changes nothing.
-            if (seq_sent >= DSHOT_SEQ_LEN && last_frame_ms - seq_start_ms >= 10000) {
-                seq_start_ms = last_frame_ms;
-                seq_sent = 0;
-                save_done_ms = 0;
-            }
 
             uint16_t value = DSHOT_CMD_MOTOR_STOP;
             uint8_t telemetry = 0; // a command is only acted on when its frame asks for telemetry
@@ -235,7 +230,6 @@ int main(void) {
                 seq_sent++;
                 if (seq_sent == DSHOT_SEQ_LEN) {
                     save_done_ms = last_frame_ms;
-                    seq_start_ms = last_frame_ms;
                     seq_runs++;
                 }
             }
@@ -245,18 +239,29 @@ int main(void) {
                 continue;
             }
 
-            HAL_TIM_PWM_Stop_DMA(&htim5, TIM_CHANNEL_1);
-            dshot_send(value, telemetry);
+            // Bench probe: once the sequence is out, spin the motor slowly and look at it. A steady,
+            // controlled spin means the frames decode; the direction says whether command 21 took effect
+            // at all, separately from whether the save kept it.
+            if (DSHOT_SPIN && save_done_ms != 0 && last_frame_ms - save_done_ms >= 1000) {
+                value = DSHOT_SPIN_VALUE;
+            }
+
+            last_value = value;
+            frames_sent++;
+            if (dshot_send(value, telemetry) != HAL_OK) {
+                frames_failed++;
+            }
         }
 
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u buf=%08lX seq=%u runs=%u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u buf=%08lX seq=%u runs=%u val=%u tx=%lu err=%lu\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     (unsigned long) dshot_buf_addr(), seq_sent, seq_runs);
+                                     (unsigned long) dshot_buf_addr(), seq_sent, seq_runs, last_value,
+                                     (unsigned long) frames_sent, (unsigned long) frames_failed);
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;
