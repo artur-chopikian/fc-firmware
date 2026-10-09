@@ -9,7 +9,7 @@
 // probe can grip, so for measurement the frame goes out on TIM5_CH3 instead: same timer, same ARR,
 // same DMA stream, but the pin is PA2, the open S5 pad. CH4 (PA3, S6) is configured too and is one
 // edit away if S5 turns out awkward to solder. Set DSHOT_PROBE to 0 to drive the ESC again.
-#define DSHOT_PROBE 1
+#define DSHOT_PROBE 0
 
 #if DSHOT_PROBE
 #define DSHOT_CHANNEL TIM_CHANNEL_3

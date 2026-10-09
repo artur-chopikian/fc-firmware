@@ -203,26 +203,59 @@ int main(void)
         // BLHeli_32 picks its input protocol from the signal present at power-up, so DShot has to be a
         // continuous stream, not a burst. Idle frames are "motor stop"; commands are inserted into them.
         //
-        // One-shot after boot: reverse this ESC's direction and save it to its EEPROM. The setting lives
-        // in the ESC, so it survives going back to plain PWM, which is the whole point of the detour.
+        // Two bench modes. The beep test answers one question on its own: does this ESC act on DShot
+        // commands at all? BLHeli sounds a beep through the motor windings without turning the rotor, and
+        // the command is sent exactly the way the direction command is sent, so whatever happens here
+        // transfers to that one. The other mode is the real job: reverse this ESC's direction and save it
+        // to its EEPROM, where it survives going back to plain PWM.
+#define DSHOT_BENCH_BEEP 1      // 1 = beep test, 0 = the direction sequence
+#define DSHOT_CMD_REPEATS 10    // Betaflight sends ten; six is the documented minimum
+
+#if DSHOT_BENCH_BEEP
+#define DSHOT_BEEP_VALUE DSHOT_CMD_BEEP5
+#define DSHOT_BEEP_PERIOD_MS 2000   // BLHeli wants a quiet gap between beeps, not more repeats
+#else
 #define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
 #define DSHOT_SPIN_VALUE 450    // throttle starts at 48; this is ~20 % of the range
-#define DSHOT_CMD_REPEATS 10          // Betaflight sends ten; six is the documented minimum
 #define DSHOT_SEQ_LEN (2 * DSHOT_CMD_REPEATS)
+#endif
 
         static uint32_t last_frame_ms = 0;
         static uint16_t seq_sent = 0;
-        static uint32_t save_done_ms = 0;
         static uint8_t seq_runs = 0;
         static uint16_t last_value = 0;
         static uint32_t frames_sent = 0;
         static uint32_t frames_failed = 0;
+#if DSHOT_BENCH_BEEP
+        static uint32_t beep_at_ms = 3000;  // 3 s of idle frames first, so the ESC has settled
+#else
+        static uint32_t save_done_ms = 0;
+#endif
 
         if (HAL_GetTick() != last_frame_ms) {
             last_frame_ms = HAL_GetTick();
 
             uint16_t value = DSHOT_CMD_MOTOR_STOP;
             uint8_t telemetry = 0; // a command is only acted on when its frame asks for telemetry
+
+#if DSHOT_BENCH_BEEP
+            if (last_frame_ms >= beep_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
+                value = DSHOT_BEEP_VALUE;
+                telemetry = 1;
+                seq_sent++;
+                if (seq_sent == DSHOT_CMD_REPEATS) {
+                    seq_sent = 0;
+                    seq_runs++;
+                    beep_at_ms = last_frame_ms + DSHOT_BEEP_PERIOD_MS;
+                }
+            }
+
+            last_value = value;
+            frames_sent++;
+            if (dshot_send(value, telemetry) != HAL_OK) {
+                frames_failed++;
+            }
+#else
             uint8_t last_of_sequence = 0;
             if (last_frame_ms >= 3000 && seq_sent < DSHOT_SEQ_LEN) {
                 // 3 s of idle frames first, so the ESC has settled
@@ -257,6 +290,7 @@ int main(void)
                 save_done_ms = last_frame_ms;
                 seq_runs++;
             }
+#endif
         }
 
         static uint32_t last_ms = 0;
