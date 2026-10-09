@@ -73,11 +73,20 @@ def parse_rate(text):
     return float(text)
 
 
-def pulses(levels, invert):
-    """Every high pulse as (first sample, length in samples), found by regex over the capture."""
+def pulses(levels, invert, longest):
+    """Every high pulse as (first sample, length in samples), found by regex over the capture.
+
+    Anything longer than one bit period is not a DShot bit: an unpowered pin floats high,
+    and that shows up as a single pulse seconds long. Counted separately, not decoded."""
     if invert:
         levels = levels.translate(bytes(1 - (i & 1) for i in range(256)))
-    return [(m.start(), m.end() - m.start()) for m in re.finditer(b"\x01+", levels)]
+    out, idle = [], 0
+    for m in re.finditer(b"\x01+", levels):
+        if m.end() - m.start() > longest:
+            idle += 1
+        else:
+            out.append((m.start(), m.end() - m.start()))
+    return out, idle
 
 
 def group(found, period_samples):
@@ -186,11 +195,14 @@ def main(argv):
     if rate * period_us / 1e6 < 10:
         print(f"  {RED}under ten samples per bit period — widths will be coarse{RESET}")
 
-    found = pulses(levels, invert)
+    period_samples = period_us * rate / 1e6
+    found, idle = pulses(levels, invert, period_samples)
+    if idle:
+        print(f"  {DIM}{idle} stretch(es) of the line held high longer than a bit period, ignored"
+              f" — normally the pin floating before the board is powered{RESET}")
     if not found:
         die("  no pulses on this channel: wrong channel, wrong probe, or the line never goes high")
 
-    period_samples = period_us * rate / 1e6
     middle_samples = period_samples * (ONE_FRACTION + ZERO_FRACTION) / 2
     frames = group(found, period_samples)
 
