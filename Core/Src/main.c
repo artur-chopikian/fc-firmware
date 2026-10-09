@@ -225,6 +225,9 @@ int main(void)
 #define DSHOT_DIR_FIRST_MS 500
 #define DSHOT_DIR_GAP_MS 1000   // ArduPilot repeats this once a second for as long as it is disarmed
 #define DSHOT_DIR_BURSTS 6
+// ArduPilot never does this - it re-applies the reversal at every boot instead. We try it because a
+// setting that lives in the ESC survives going back to plain PWM, which is what v1 is meant to fly on.
+#define DSHOT_DIR_SAVE 1
 #endif
 
         static uint32_t last_frame_ms = 0;
@@ -238,6 +241,8 @@ int main(void)
 #else
         static uint32_t burst_at_ms = DSHOT_DIR_FIRST_MS;
         static uint32_t bursts_done_ms = 0;
+        static uint16_t save_sent = 0;
+        static uint32_t saved_ms = 0;
 #endif
 
         if (HAL_GetTick() != last_frame_ms) {
@@ -264,6 +269,7 @@ int main(void)
                 frames_failed++;
             }
 #else
+            uint8_t last_save_frame = 0;
             if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
                 value = DSHOT_DIR_CMD;
                 telemetry = 1;
@@ -276,10 +282,21 @@ int main(void)
                         bursts_done_ms = last_frame_ms;
                     }
                 }
+            } else if (DSHOT_DIR_SAVE && bursts_done_ms != 0 && save_sent < DSHOT_CMD_REPEATS) {
+                value = DSHOT_CMD_SAVE_SETTINGS;
+                telemetry = 1;
+                save_sent++;
+                last_save_frame = save_sent == DSHOT_CMD_REPEATS;
             }
 
-            // Bench probe: once the bursts are out, spin the motor slowly and look at it
-            if (DSHOT_SPIN && bursts_done_ms != 0 && last_frame_ms - bursts_done_ms >= 1000) {
+            // The ESC needs a quiet line to commit the save; motor stop is itself a command, so send nothing
+            if (saved_ms != 0 && last_frame_ms - saved_ms < 50) {
+                continue;
+            }
+
+            // Bench probe: once everything is out, spin the motor slowly and look at it
+            const uint32_t ready_ms = DSHOT_DIR_SAVE ? saved_ms : bursts_done_ms;
+            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms - ready_ms >= 1000) {
                 value = DSHOT_SPIN_VALUE;
             }
 
@@ -287,6 +304,11 @@ int main(void)
             frames_sent++;
             if (dshot_send(value, telemetry) != HAL_OK) {
                 frames_failed++;
+            }
+
+            // The quiet period starts once the last save frame is on the wire, not when it is chosen
+            if (last_save_frame) {
+                saved_ms = last_frame_ms;
             }
 #endif
         }
