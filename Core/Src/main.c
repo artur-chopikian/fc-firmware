@@ -216,17 +216,15 @@ int main(void)
 #define DSHOT_BEEP_PERIOD_MS 2000   // BLHeli wants a quiet gap between beeps, not more repeats
 #else
 #define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
-#define DSHOT_SPIN_VALUE 450    // throttle starts at 48; this is ~20 % of the range
-// Which direction command to try. 7 and 8 act at once and need no save; 20 and 21 change the stored
-// setting and need SAVE_SETTINGS after them.
-#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_1
-// A beep is obeyed but a direction command is not, and the difference may be when it arrives: a beacon
-// works whatever state the ESC is in, while an armed ESC does not change settings. We were sending at
-// 3 s, by which time it has seen three thousand zero-throttle frames and armed. So repeat the burst from
-// the first moment there is a signal until well past that point, and cover the window wherever it is.
-#define DSHOT_DIR_FIRST_MS 150
-#define DSHOT_DIR_GAP_MS 250
-#define DSHOT_DIR_BURSTS 12     // 150 ms to about 3.1 s
+#define DSHOT_SPIN_VALUE 200    // throttle starts at 48; just enough to see which way it goes
+// This mirrors what ArduPilot does, since it flew this aircraft with SERVO_BLH_RVMASK = 9. From
+// AP_HAL_ChibiOS/RCOutput_serial.cpp: update_channel_masks() runs at 1 Hz and, while the vehicle is not
+// armed, sends DSHOT_REVERSE (21) with the telemetry bit and a repeat count of 10. It never sends
+// SAVE_SETTINGS - the reversal is re-applied at every boot rather than written to the ESC's EEPROM.
+#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_REVERSED
+#define DSHOT_DIR_FIRST_MS 500
+#define DSHOT_DIR_GAP_MS 1000   // ArduPilot repeats this once a second for as long as it is disarmed
+#define DSHOT_DIR_BURSTS 6
 #endif
 
         static uint32_t last_frame_ms = 0;
