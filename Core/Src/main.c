@@ -221,6 +221,9 @@ int main(void)
 // AP_HAL_ChibiOS/RCOutput_serial.cpp: update_channel_masks() runs at 1 Hz and, while the vehicle is not
 // armed, sends DSHOT_REVERSE (21) with the telemetry bit and a repeat count of 10. It never sends
 // SAVE_SETTINGS - the reversal is re-applied at every boot rather than written to the ESC's EEPROM.
+// 0 sends no command at all: idle frames, then the spin. That is the only way to ask whether the ESC
+// kept the direction by itself, since with the command on, a reversed motor proves nothing about storage.
+#define DSHOT_DIR_SEND 0
 #define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_REVERSED
 #define DSHOT_DIR_FIRST_MS 500
 #define DSHOT_DIR_GAP_MS 1000   // ArduPilot repeats this once a second for as long as it is disarmed
@@ -270,7 +273,10 @@ int main(void)
             }
 #else
             uint8_t last_save_frame = 0;
-            if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
+            if (!DSHOT_DIR_SEND) {
+                bursts_done_ms = 2000;   // nothing to send, so the bench spin starts a second later
+                saved_ms = 2000;
+            } else if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
                 value = DSHOT_DIR_CMD;
                 telemetry = 1;
                 seq_sent++;
@@ -296,7 +302,7 @@ int main(void)
 
             // Bench probe: once everything is out, spin the motor slowly and look at it
             const uint32_t ready_ms = DSHOT_DIR_SAVE ? saved_ms : bursts_done_ms;
-            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms - ready_ms >= 1000) {
+            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms >= ready_ms + 1000) {
                 value = DSHOT_SPIN_VALUE;
             }
 
