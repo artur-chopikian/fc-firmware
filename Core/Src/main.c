@@ -208,7 +208,7 @@ int main(void)
         // the command is sent exactly the way the direction command is sent, so whatever happens here
         // transfers to that one. The other mode is the real job: reverse this ESC's direction and save it
         // to its EEPROM, where it survives going back to plain PWM.
-#define DSHOT_BENCH_BEEP 1      // 1 = beep test, 0 = the direction sequence
+#define DSHOT_BENCH_BEEP 0      // 1 = beep test, 0 = the direction sequence
 #define DSHOT_CMD_REPEATS 10    // Betaflight sends ten; six is the documented minimum
 
 #if DSHOT_BENCH_BEEP
@@ -217,7 +217,15 @@ int main(void)
 #else
 #define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
 #define DSHOT_SPIN_VALUE 450    // throttle starts at 48; this is ~20 % of the range
+// Which direction command to try. 7 and 8 act at once and need no save, so they answer "can this ESC
+// be reversed over DShot at all" on their own; 20 and 21 change the stored setting and need the save.
+#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_2
+#define DSHOT_DIR_SAVE 0
+#if DSHOT_DIR_SAVE
 #define DSHOT_SEQ_LEN (2 * DSHOT_CMD_REPEATS)
+#else
+#define DSHOT_SEQ_LEN DSHOT_CMD_REPEATS
+#endif
 #endif
 
         static uint32_t last_frame_ms = 0;
@@ -259,7 +267,7 @@ int main(void)
             uint8_t last_of_sequence = 0;
             if (last_frame_ms >= 3000 && seq_sent < DSHOT_SEQ_LEN) {
                 // 3 s of idle frames first, so the ESC has settled
-                value = seq_sent < DSHOT_CMD_REPEATS ? DSHOT_CMD_SPIN_DIRECTION_REVERSED : DSHOT_CMD_SAVE_SETTINGS;
+                value = seq_sent < DSHOT_CMD_REPEATS ? DSHOT_DIR_CMD : DSHOT_CMD_SAVE_SETTINGS;
                 telemetry = 1;
                 seq_sent++;
                 last_of_sequence = seq_sent == DSHOT_SEQ_LEN;
