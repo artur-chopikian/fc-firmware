@@ -216,7 +216,7 @@ int main(void)
 #define DSHOT_BEEP_PERIOD_MS 2000   // BLHeli wants a quiet gap between beeps, not more repeats
 #else
 #define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
-#define DSHOT_SPIN_VALUE 200    // throttle starts at 48; just enough to see which way it goes
+#define DSHOT_SPIN_VALUE 450    // throttle starts at 48; 200 was below this motor's starting threshold
 // This mirrors what ArduPilot does, since it flew this aircraft with SERVO_BLH_RVMASK = 9. From
 // AP_HAL_ChibiOS/RCOutput_serial.cpp: update_channel_masks() runs at 1 Hz and, while the vehicle is not
 // armed, sends DSHOT_REVERSE (21) with the telemetry bit and a repeat count of 10. It never sends
