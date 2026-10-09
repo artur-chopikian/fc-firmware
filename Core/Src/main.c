@@ -223,15 +223,13 @@ int main(void)
 
             uint16_t value = DSHOT_CMD_MOTOR_STOP;
             uint8_t telemetry = 0; // a command is only acted on when its frame asks for telemetry
+            uint8_t last_of_sequence = 0;
             if (last_frame_ms >= 3000 && seq_sent < DSHOT_SEQ_LEN) {
                 // 3 s of idle frames first, so the ESC has settled
                 value = seq_sent < DSHOT_CMD_REPEATS ? DSHOT_CMD_SPIN_DIRECTION_REVERSED : DSHOT_CMD_SAVE_SETTINGS;
                 telemetry = 1;
                 seq_sent++;
-                if (seq_sent == DSHOT_SEQ_LEN) {
-                    save_done_ms = last_frame_ms;
-                    seq_runs++;
-                }
+                last_of_sequence = seq_sent == DSHOT_SEQ_LEN;
             }
 
             // The ESC needs a quiet line to commit the save; motor stop is itself a command, so send nothing
@@ -250,6 +248,14 @@ int main(void)
             frames_sent++;
             if (dshot_send(value, telemetry) != HAL_OK) {
                 frames_failed++;
+            }
+
+            // The quiet period starts once the last command frame is on the wire. Marking it where the
+            // frame is chosen made the check above fire on that same pass, and a logic analyser counted
+            // nine SAVE_SETTINGS frames instead of ten.
+            if (last_of_sequence) {
+                save_done_ms = last_frame_ms;
+                seq_runs++;
             }
         }
 
