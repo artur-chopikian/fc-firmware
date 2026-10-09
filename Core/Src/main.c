@@ -217,15 +217,16 @@ int main(void)
 #else
 #define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
 #define DSHOT_SPIN_VALUE 450    // throttle starts at 48; this is ~20 % of the range
-// Which direction command to try. 7 and 8 act at once and need no save, so they answer "can this ESC
-// be reversed over DShot at all" on their own; 20 and 21 change the stored setting and need the save.
-#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_2
-#define DSHOT_DIR_SAVE 0
-#if DSHOT_DIR_SAVE
-#define DSHOT_SEQ_LEN (2 * DSHOT_CMD_REPEATS)
-#else
-#define DSHOT_SEQ_LEN DSHOT_CMD_REPEATS
-#endif
+// Which direction command to try. 7 and 8 act at once and need no save; 20 and 21 change the stored
+// setting and need SAVE_SETTINGS after them.
+#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_1
+// A beep is obeyed but a direction command is not, and the difference may be when it arrives: a beacon
+// works whatever state the ESC is in, while an armed ESC does not change settings. We were sending at
+// 3 s, by which time it has seen three thousand zero-throttle frames and armed. So repeat the burst from
+// the first moment there is a signal until well past that point, and cover the window wherever it is.
+#define DSHOT_DIR_FIRST_MS 150
+#define DSHOT_DIR_GAP_MS 250
+#define DSHOT_DIR_BURSTS 12     // 150 ms to about 3.1 s
 #endif
 
         static uint32_t last_frame_ms = 0;
@@ -237,7 +238,8 @@ int main(void)
 #if DSHOT_BENCH_BEEP
         static uint32_t beep_at_ms = 3000;  // 3 s of idle frames first, so the ESC has settled
 #else
-        static uint32_t save_done_ms = 0;
+        static uint32_t burst_at_ms = DSHOT_DIR_FIRST_MS;
+        static uint32_t bursts_done_ms = 0;
 #endif
 
         if (HAL_GetTick() != last_frame_ms) {
@@ -264,24 +266,22 @@ int main(void)
                 frames_failed++;
             }
 #else
-            uint8_t last_of_sequence = 0;
-            if (last_frame_ms >= 3000 && seq_sent < DSHOT_SEQ_LEN) {
-                // 3 s of idle frames first, so the ESC has settled
-                value = seq_sent < DSHOT_CMD_REPEATS ? DSHOT_DIR_CMD : DSHOT_CMD_SAVE_SETTINGS;
+            if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
+                value = DSHOT_DIR_CMD;
                 telemetry = 1;
                 seq_sent++;
-                last_of_sequence = seq_sent == DSHOT_SEQ_LEN;
+                if (seq_sent == DSHOT_CMD_REPEATS) {
+                    seq_sent = 0;
+                    seq_runs++;
+                    burst_at_ms = last_frame_ms + DSHOT_DIR_GAP_MS;
+                    if (seq_runs >= DSHOT_DIR_BURSTS) {
+                        bursts_done_ms = last_frame_ms;
+                    }
+                }
             }
 
-            // The ESC needs a quiet line to commit the save; motor stop is itself a command, so send nothing
-            if (save_done_ms != 0 && last_frame_ms - save_done_ms < 50) {
-                continue;
-            }
-
-            // Bench probe: once the sequence is out, spin the motor slowly and look at it. A steady,
-            // controlled spin means the frames decode; the direction says whether command 21 took effect
-            // at all, separately from whether the save kept it.
-            if (DSHOT_SPIN && save_done_ms != 0 && last_frame_ms - save_done_ms >= 1000) {
+            // Bench probe: once the bursts are out, spin the motor slowly and look at it
+            if (DSHOT_SPIN && bursts_done_ms != 0 && last_frame_ms - bursts_done_ms >= 1000) {
                 value = DSHOT_SPIN_VALUE;
             }
 
@@ -289,14 +289,6 @@ int main(void)
             frames_sent++;
             if (dshot_send(value, telemetry) != HAL_OK) {
                 frames_failed++;
-            }
-
-            // The quiet period starts once the last command frame is on the wire. Marking it where the
-            // frame is chosen made the check above fire on that same pass, and a logic analyser counted
-            // nine SAVE_SETTINGS frames instead of ten.
-            if (last_of_sequence) {
-                save_done_ms = last_frame_ms;
-                seq_runs++;
             }
 #endif
         }
