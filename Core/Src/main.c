@@ -18,7 +18,6 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "dma.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
@@ -33,7 +32,6 @@
 #include "crsf.h"
 #include "arming.h"
 #include "motors.h"
-#include "dshot.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -110,12 +108,12 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
         link_ok = crsf_link_ok(now_ms);
         arming_update(now_ms);
 
-        // if (arming_is_armed()) {
-        //   const uint16_t us = crsf_to_us(crsf_channel(2));
-        //   motors_set(us, us, us, us);
-        // } else {
-        //   motors_stop();
-        // }
+        if (arming_is_armed()) {
+          const uint16_t us = crsf_to_us(crsf_channel(2));
+          motors_set(us, us, us, us);
+        } else {
+          motors_stop();
+        }
     }
 }
 
@@ -174,7 +172,6 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  MX_DMA_Init();
   MX_USB_DEVICE_Init();
   MX_SPI1_Init();
   MX_TIM6_Init();
@@ -182,13 +179,13 @@ int main(void)
   MX_TIM5_Init();
   MX_TIM8_Init();
   /* USER CODE BEGIN 2 */
-    // HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
-    // HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
-    HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
-    HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_3);
-    imu_init();
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
-    DWT->CYCCNT = 0; // start counting from zero
+  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
+  HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
+  HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_3);
+  imu_init();
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
+  DWT->CYCCNT = 0; // start counting from zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
     HAL_TIM_Base_Start_IT(&htim6);
     HAL_UART_Receive_IT(&huart2, &crsf_byte, 1);
@@ -200,145 +197,14 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-        // BLHeli_32 picks its input protocol from the signal present at power-up, so DShot has to be a
-        // continuous stream, not a burst. Idle frames are "motor stop"; commands are inserted into them.
-        //
-        // Two bench modes. The beep test answers one question on its own: does this ESC act on DShot
-        // commands at all? BLHeli sounds a beep through the motor windings without turning the rotor, and
-        // the command is sent exactly the way the direction command is sent, so whatever happens here
-        // transfers to that one. The other mode is the real job: reverse this ESC's direction and save it
-        // to its EEPROM, where it survives going back to plain PWM.
-#define DSHOT_BENCH_BEEP 0      // 1 = beep test, 0 = the direction sequence
-#define DSHOT_CMD_REPEATS 10    // Betaflight sends ten; six is the documented minimum
-
-#if DSHOT_BENCH_BEEP
-#define DSHOT_BEEP_VALUE DSHOT_CMD_BEEP5
-#define DSHOT_BEEP_PERIOD_MS 2000   // BLHeli wants a quiet gap between beeps, not more repeats
-#else
-#define DSHOT_SPIN 1            // props off: spin the motor after the command, to see which way it turns
-#define DSHOT_SPIN_VALUE 300    // throttle starts at 48; 200 was below this motor's starting threshold
-// This mirrors what ArduPilot does, since it flew this aircraft with SERVO_BLH_RVMASK = 9. From
-// AP_HAL_ChibiOS/RCOutput_serial.cpp: update_channel_masks() runs at 1 Hz and, while the vehicle is not
-// armed, sends DSHOT_REVERSE (21) with the telemetry bit and a repeat count of 10. It never sends
-// SAVE_SETTINGS - the reversal is re-applied at every boot rather than written to the ESC's EEPROM.
-// 0 sends no command at all: idle frames, then the spin. That is the only way to ask whether the ESC
-// kept the direction by itself, since with the command on, a reversed motor proves nothing about storage.
-#define DSHOT_DIR_SEND 0
-#define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_REVERSED
-#define DSHOT_DIR_FIRST_MS 500
-#define DSHOT_DIR_GAP_MS 1000   // ArduPilot repeats this once a second for as long as it is disarmed
-#define DSHOT_DIR_BURSTS 6
-// ArduPilot never does this - it re-applies the reversal at every boot instead. We try it because a
-// setting that lives in the ESC survives going back to plain PWM, which is what v1 is meant to fly on.
-#define DSHOT_DIR_SAVE 1
-#define DSHOT_SPIN_FROM_MS 3000 // with no command to send, just give the ESC time to come up and arm
-#endif
-
-        static uint32_t last_frame_ms = 0;
-        static uint16_t seq_sent = 0;
-        static uint8_t seq_runs = 0;
-        static uint16_t last_value = 0;
-        static uint32_t frames_sent = 0;
-        static uint32_t frames_failed = 0;
-#if DSHOT_BENCH_BEEP
-        static uint32_t beep_at_ms = 3000;  // 3 s of idle frames first, so the ESC has settled
-#elif DSHOT_DIR_SEND
-        static uint32_t burst_at_ms = DSHOT_DIR_FIRST_MS;
-        static uint32_t bursts_done_ms = 0;
-        static uint16_t save_sent = 0;
-        static uint32_t saved_ms = 0;
-#endif
-
-        if (HAL_GetTick() != last_frame_ms) {
-            last_frame_ms = HAL_GetTick();
-
-            uint16_t value = DSHOT_CMD_MOTOR_STOP;
-            uint8_t telemetry = 0; // a command is only acted on when its frame asks for telemetry
-
-#if DSHOT_BENCH_BEEP
-            if (last_frame_ms >= beep_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
-                value = DSHOT_BEEP_VALUE;
-                telemetry = 1;
-                seq_sent++;
-                if (seq_sent == DSHOT_CMD_REPEATS) {
-                    seq_sent = 0;
-                    seq_runs++;
-                    beep_at_ms = last_frame_ms + DSHOT_BEEP_PERIOD_MS;
-                }
-            }
-
-            last_value = value;
-            frames_sent++;
-            if (dshot_send(value, telemetry) != HAL_OK) {
-                frames_failed++;
-            }
-#elif !DSHOT_DIR_SEND
-            // Nothing to send, so no quiet gap either. A 50 ms hole in the stream reads as lost signal to
-            // the ESC: it disarms, and then wants zero throttle again before it will accept any.
-            if (DSHOT_SPIN && last_frame_ms >= DSHOT_SPIN_FROM_MS) {
-                value = DSHOT_SPIN_VALUE;
-            }
-
-            last_value = value;
-            frames_sent++;
-            if (dshot_send(value, telemetry) != HAL_OK) {
-                frames_failed++;
-            }
-#else
-            uint8_t last_save_frame = 0;
-            if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
-                value = DSHOT_DIR_CMD;
-                telemetry = 1;
-                seq_sent++;
-                if (seq_sent == DSHOT_CMD_REPEATS) {
-                    seq_sent = 0;
-                    seq_runs++;
-                    burst_at_ms = last_frame_ms + DSHOT_DIR_GAP_MS;
-                    if (seq_runs >= DSHOT_DIR_BURSTS) {
-                        bursts_done_ms = last_frame_ms;
-                    }
-                }
-            } else if (DSHOT_DIR_SAVE && bursts_done_ms != 0 && save_sent < DSHOT_CMD_REPEATS) {
-                value = DSHOT_CMD_SAVE_SETTINGS;
-                telemetry = 1;
-                save_sent++;
-                last_save_frame = save_sent == DSHOT_CMD_REPEATS;
-            }
-
-            // The ESC needs a quiet line to commit the save; motor stop is itself a command, so send nothing
-            if (saved_ms != 0 && last_frame_ms - saved_ms < 50) {
-                continue;
-            }
-
-            // Bench probe: once everything is out, spin the motor slowly and look at it. A full second of
-            // zero throttle first, so the ESC has re-armed after the gap above.
-            const uint32_t ready_ms = DSHOT_DIR_SAVE ? saved_ms : bursts_done_ms;
-            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms >= ready_ms + 2000) {
-                value = DSHOT_SPIN_VALUE;
-            }
-
-            last_value = value;
-            frames_sent++;
-            if (dshot_send(value, telemetry) != HAL_OK) {
-                frames_failed++;
-            }
-
-            // The quiet period starts once the last save frame is on the wire, not when it is chosen
-            if (last_save_frame) {
-                saved_ms = last_frame_ms;
-            }
-#endif
-        }
-
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
+
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u buf=%08lX seq=%u runs=%u val=%u tx=%lu err=%lu\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     (unsigned long) dshot_buf_addr(), seq_sent, seq_runs, last_value,
-                                     (unsigned long) frames_sent, (unsigned long) frames_failed);
+                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)));
             CDC_Transmit_FS((uint8_t *) text, len);
 
             min_cyc = 0xFFFFFFFF;

@@ -1,19 +1,23 @@
 #include "dshot.h"
 #include "tim.h"
 
+// A bench tool, not flight code. Nothing in the control loop calls this: the ESCs keep their motor
+// direction themselves, so the aircraft flies on plain PWM. It is kept because the job comes back
+// whenever an ESC is replaced, and because it took three days to get right.
+//
+// Before using it, TIM5 (and TIM8, for M1 or M2) has to be put on DShot timing in the .ioc:
+// Prescaler 0, Counter Period 799, Pulse 0. Both are at 239 / 3999 here, which is 250 Hz PWM.
+// docs/notes/stages/4-motors-pwm.md has the whole procedure.
+
 #define DSHOT_BUF_LEN 19   // 1 pre-bit + 16 data bits + 2 post-bits
 #define DSHOT_BIT_1  600   // 75 % of 800 ticks
 #define DSHOT_BIT_0  300   // 37.5 % of 800 ticks
 
-// Bench probe. M3 is the board's S4 pad, and it only reaches the ESC through a 1 mm connector no
-// probe can grip, so for measurement the frame goes out on TIM5_CH3 instead: same timer, same ARR,
-// same DMA stream, but the pin is PA2, the open S5 pad. CH4 (PA3, S6) is configured too and is one
-// edit away if S5 turns out awkward to solder. Set DSHOT_PROBE to 0 to drive the ESC again.
+// Which output the frame goes to. M3 (PA0, TIM5_CH1) is the default because it is the one that reaches
+// the ESC over S4. DSHOT_ON_TIM8 moves it to M2 (PB1, TIM8_CH3N); DSHOT_PROBE to the S5 pad, where a
+// logic analyser can reach it, which needs PA2 configured as TIM5_CH3.
+#define DSHOT_ON_TIM8 0
 #define DSHOT_PROBE 0
-
-// M2 is PB1 / TIM8_CH3N, so reversing that ESC needs DShot on TIM8 as well. Bench only: while this is
-// on, TIM8 runs at DShot timing in the .ioc, which takes the 250 Hz PWM on M1 and M2 away.
-#define DSHOT_ON_TIM8 1
 
 #if DSHOT_ON_TIM8
 // TIM8 is an advanced-control timer. Its outputs stay dead unless MOE is set in BDTR, and a
