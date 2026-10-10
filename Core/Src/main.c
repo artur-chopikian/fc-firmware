@@ -231,6 +231,7 @@ int main(void)
 // ArduPilot never does this - it re-applies the reversal at every boot instead. We try it because a
 // setting that lives in the ESC survives going back to plain PWM, which is what v1 is meant to fly on.
 #define DSHOT_DIR_SAVE 1
+#define DSHOT_SPIN_FROM_MS 3000 // with no command to send, just give the ESC time to come up and arm
 #endif
 
         static uint32_t last_frame_ms = 0;
@@ -241,7 +242,7 @@ int main(void)
         static uint32_t frames_failed = 0;
 #if DSHOT_BENCH_BEEP
         static uint32_t beep_at_ms = 3000;  // 3 s of idle frames first, so the ESC has settled
-#else
+#elif DSHOT_DIR_SEND
         static uint32_t burst_at_ms = DSHOT_DIR_FIRST_MS;
         static uint32_t bursts_done_ms = 0;
         static uint16_t save_sent = 0;
@@ -271,12 +272,21 @@ int main(void)
             if (dshot_send(value, telemetry) != HAL_OK) {
                 frames_failed++;
             }
+#elif !DSHOT_DIR_SEND
+            // Nothing to send, so no quiet gap either. A 50 ms hole in the stream reads as lost signal to
+            // the ESC: it disarms, and then wants zero throttle again before it will accept any.
+            if (DSHOT_SPIN && last_frame_ms >= DSHOT_SPIN_FROM_MS) {
+                value = DSHOT_SPIN_VALUE;
+            }
+
+            last_value = value;
+            frames_sent++;
+            if (dshot_send(value, telemetry) != HAL_OK) {
+                frames_failed++;
+            }
 #else
             uint8_t last_save_frame = 0;
-            if (!DSHOT_DIR_SEND) {
-                bursts_done_ms = 2000;   // nothing to send, so the bench spin starts a second later
-                saved_ms = 2000;
-            } else if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
+            if (bursts_done_ms == 0 && last_frame_ms >= burst_at_ms && seq_sent < DSHOT_CMD_REPEATS) {
                 value = DSHOT_DIR_CMD;
                 telemetry = 1;
                 seq_sent++;
@@ -300,9 +310,10 @@ int main(void)
                 continue;
             }
 
-            // Bench probe: once everything is out, spin the motor slowly and look at it
+            // Bench probe: once everything is out, spin the motor slowly and look at it. A full second of
+            // zero throttle first, so the ESC has re-armed after the gap above.
             const uint32_t ready_ms = DSHOT_DIR_SAVE ? saved_ms : bursts_done_ms;
-            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms >= ready_ms + 1000) {
+            if (DSHOT_SPIN && ready_ms != 0 && last_frame_ms >= ready_ms + 2000) {
                 value = DSHOT_SPIN_VALUE;
             }
 
