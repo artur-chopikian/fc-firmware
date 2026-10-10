@@ -1,0 +1,29 @@
+# CLion's formatter cannot be switched off from here — .editorconfig has no such
+# property for the IntelliJ engine. This only pins the indent width so a reformat
+# is a no-op instead of rewriting a file. The real guard is in the IDE:
+# Settings -> Tools -> Actions on Save -> Reformat code: changed lines only, or off.
+
+root = true
+
+# Everything CubeMX generates, plus ST's drivers and middleware. CubeMX writes two
+# spaces; matching it means a stray reformat changes nothing, and `git diff` keeps
+# showing the actual change instead of 114 lines of whitespace.
+[*.{c,h}]
+indent_style = space
+indent_size = 2
+
+# Our own modules. Nothing generated here, so the style is ours.
+[Core/{Src,Inc}/{arming,crsf,dshot,imu,motors}.{c,h}]
+indent_style = space
+indent_size = 4
+
+[*.{md,yml,yaml,json}]
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+# Generated: CubeMX owns the contents and the line endings.
+[{*.ioc,.mxproject,*.ld}]
+trim_trailing_whitespace = false
+insert_final_newline = false
