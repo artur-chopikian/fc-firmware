@@ -223,7 +223,7 @@ int main(void)
 // SAVE_SETTINGS - the reversal is re-applied at every boot rather than written to the ESC's EEPROM.
 // 0 sends no command at all: idle frames, then the spin. That is the only way to ask whether the ESC
 // kept the direction by itself, since with the command on, a reversed motor proves nothing about storage.
-#define DSHOT_DIR_SEND 1
+#define DSHOT_DIR_SEND 0
 #define DSHOT_DIR_CMD DSHOT_CMD_SPIN_DIRECTION_REVERSED
 #define DSHOT_DIR_FIRST_MS 500
 #define DSHOT_DIR_GAP_MS 1000   // ArduPilot repeats this once a second for as long as it is disarmed
