@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
@@ -31,6 +32,7 @@
 #include "imu.h"
 #include "crsf.h"
 #include "arming.h"
+#include "iwdg.h"
 #include "motors.h"
 /* USER CODE END Includes */
 
@@ -76,6 +78,8 @@ static volatile uint32_t crsf_errors = 0;
 static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, so keep a copy
 
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
+
+static uint8_t reset_by_watchdog;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -173,6 +177,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_USB_DEVICE_Init();
   MX_SPI1_Init();
   MX_TIM6_Init();
@@ -184,12 +189,19 @@ int main(void)
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_3);
+
+    reset_by_watchdog = __HAL_RCC_GET_FLAG(RCC_FLAG_IWDG1RST) != 0;
+    __HAL_RCC_CLEAR_RESET_FLAGS();
+
   imu_init();
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
   DWT->CYCCNT = 0; // start counting from zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
     HAL_TIM_Base_Start_IT(&htim6);
     HAL_UART_Receive_IT(&huart2, &crsf_byte, 1);
+
+    __HAL_DBGMCU_FREEZE_IWDG1();  // a breakpoint must not trip the dog
+    MX_IWDG1_Init();              // starts it: 50 ms, and it cannot be stopped again
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -225,6 +237,7 @@ int main(void)
             } else {
                 motors_stop();
             }
+            HAL_IWDG_Refresh(&hiwdg1);
         }
 
         static uint32_t last_ms = 0;
@@ -233,10 +246,10 @@ int main(void)
             // One CDC call only: two back to back lose the second
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu min=%lu max=%lu\r\n",
+                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     ticks, gyro_overrun, min_cyc, max_cyc);
+                                     ticks, gyro_overrun, min_cyc, max_cyc, reset_by_watchdog);
             CDC_Transmit_FS((uint8_t *) text, len);
         }
     }
@@ -267,10 +280,11 @@ void SystemClock_Config(void)
   * in the RCC_OscInitTypeDef structure.
   */
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI48|RCC_OSCILLATORTYPE_HSI
-                              |RCC_OSCILLATORTYPE_HSE;
+                              |RCC_OSCILLATORTYPE_LSI|RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.HSIState = RCC_HSI_DIV1;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.HSI48State = RCC_HSI48_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
