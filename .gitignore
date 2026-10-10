@@ -18,6 +18,9 @@ cmake-build-*/
 *.o
 *.d
 
+# Logic analyser captures
+*.sr
+
 # Flight logs (ArduPilot dataflash, blackbox)
 logs/
 *.bbl

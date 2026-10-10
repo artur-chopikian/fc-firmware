@@ -3,6 +3,7 @@
 PRESET  ?= Debug
 BUILD   := build/$(PRESET)
 ELF     := $(BUILD)/fc-firmware.elf
+BIN     := $(BUILD)/fc-firmware.bin
 DFU     := port=usb1
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
@@ -25,7 +26,7 @@ build: $(BUILD)/build.ninja
 	cmake --build --preset $(PRESET)
 
 flash: build
-	STM32_Programmer_CLI -c $(DFU) -w $(ELF) -v
+	STM32_Programmer_CLI -c $(DFU) -w $(BIN) 0x08000000 -v
 
 dfu:
 	STM32_Programmer_CLI -l usb
