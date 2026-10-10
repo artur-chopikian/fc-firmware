@@ -36,6 +36,9 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+typedef struct {
+    int16_t x, y, z;
+} gyro_sample_t;
 
 /* USER CODE END PTD */
 
@@ -54,11 +57,14 @@
 /* USER CODE BEGIN PV */
 static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
 
-static char text[128];
+static char text[192];
 static volatile uint32_t ticks = 0;
 
-static volatile int16_t gx = 0, gy = 0, gz = 0;
-static volatile float gx_f = 0, gy_f = 0, gz_f = 0;
+static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
+
+static volatile gyro_sample_t gyro_raw; // written by the TIM6 ISR, read by the loop
+static volatile uint8_t gyro_ready; // ISR raises it, the loop clears it under a critical section
+static volatile uint32_t gyro_overrun; // the loop missed a sample: the ISR overwrote an unread one
 
 static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
 static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
@@ -82,39 +88,34 @@ void PeriphCommonClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
-    if (htim->Instance == TIM6) {
-        const uint32_t now = DWT->CYCCNT;
-        const uint32_t interval = now - last_cyc;
-        last_cyc = now;
-        if (interval < min_cyc) {
-            min_cyc = interval;
-        }
-        if (interval > max_cyc) {
-            max_cyc = interval;
-        }
-
-        ticks++;
-        int16_t x, y, z;
-        imu_read_gyro(&x, &y, &z);
-        gx = x;
-        gy = y;
-        gz = z;
-
-        gx_f = gx_f + GYRO_LPF_ALPHA * (x - gx_f);
-        gy_f = gy_f + GYRO_LPF_ALPHA * (y - gy_f);
-        gz_f = gz_f + GYRO_LPF_ALPHA * (z - gz_f);
-
-        uint32_t now_ms = HAL_GetTick();
-        link_ok = crsf_link_ok(now_ms);
-        arming_update(now_ms);
-
-        if (arming_is_armed()) {
-          const uint16_t us = crsf_to_us(crsf_channel(2));
-          motors_set(us, us, us, us);
-        } else {
-          motors_stop();
-        }
+    if (htim->Instance != TIM6) {
+        return;
     }
+
+    const uint32_t now = DWT->CYCCNT;
+    const uint32_t interval = now - last_cyc;
+    last_cyc = now;
+    if (interval < min_cyc) {
+        min_cyc = interval;
+    }
+    if (interval > max_cyc) {
+        max_cyc = interval;
+    }
+
+    ticks++;
+
+    int16_t x, y, z;
+    imu_read_gyro(&x, &y, &z);
+    gyro_raw.x = x;
+    gyro_raw.y = y;
+    gyro_raw.z = z;
+
+    // The control loop runs in thread mode, as it does in Betaflight, ArduPilot and PX4:
+    // nothing blocking belongs in a handler that cannot be pre-empted.
+    if (gyro_ready) {
+        gyro_overrun++; // the loop has not consumed the previous sample yet
+    }
+    gyro_ready = 1;
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
@@ -197,18 +198,46 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+        gyro_sample_t s;
+        uint8_t have = 0;
+
+        // Copy and clear together, or a sample is either lost or consumed twice
+        __disable_irq();
+        if (gyro_ready) {
+            s = gyro_raw;
+            gyro_ready = 0;
+            have = 1;
+        }
+        __enable_irq();
+
+        if (have) {
+            gx_f = gx_f + GYRO_LPF_ALPHA * (s.x - gx_f);
+            gy_f = gy_f + GYRO_LPF_ALPHA * (s.y - gy_f);
+            gz_f = gz_f + GYRO_LPF_ALPHA * (s.z - gz_f);
+
+            const uint32_t now_ms = HAL_GetTick();
+            link_ok = crsf_link_ok(now_ms);
+            arming_update(now_ms);
+
+            if (arming_is_armed()) {
+                const uint16_t us = crsf_to_us(crsf_channel(2));
+                motors_set(us, us, us, us);
+            } else {
+                motors_stop();
+            }
+        }
+
         static uint32_t last_ms = 0;
         if (HAL_GetTick() - last_ms >= 1000) {
-
             last_ms += 1000;
+            // One CDC call only: two back to back lose the second
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u  m3=%u\r\n",
+                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
+                                     "ticks=%lu overrun=%lu min=%lu max=%lu\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)));
+                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
+                                     ticks, gyro_overrun, min_cyc, max_cyc);
             CDC_Transmit_FS((uint8_t *) text, len);
-
-            min_cyc = 0xFFFFFFFF;
-            max_cyc = 0;
         }
     }
   /* USER CODE END 3 */

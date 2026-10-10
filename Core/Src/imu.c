@@ -25,7 +25,7 @@ void imu_write(uint8_t reg, uint8_t value) {
     uint8_t rx[2];
 
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 1);
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
 }
 
@@ -34,7 +34,7 @@ uint8_t imu_read(uint8_t reg) {
     uint8_t rx[2];
 
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 1);
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
 
     return rx[1];
@@ -45,7 +45,7 @@ void imu_read_gyro(int16_t *gx, int16_t *gy, int16_t *gz) {
     uint8_t rx[7];
 
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 10);
+    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 1); // called from the 2 kHz ISR: a 10 ms stall would cost 20 control cycles
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
 
     const int16_t raw_x = (int16_t) ((rx[1] << 8) | rx[2]);
