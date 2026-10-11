@@ -35,6 +35,7 @@
 #include "iwdg.h"
 #include "motors.h"
 #include "usb_tx.h"
+#include "blackbox.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -238,6 +239,19 @@ int main(void)
             } else {
                 motors_stop();
             }
+
+            const int16_t raw[3]  = {s.x, s.y, s.z};
+            const float   filt[3] = {gx_f, gy_f, gz_f};
+            const uint8_t flags   = (arming_is_armed() ? BLACKBOX_FLAG_ARMED : 0u)
+                                  | (link_ok ? BLACKBOX_FLAG_LINK : 0u);
+
+            uint16_t mot[4];
+            motors_get(mot);
+
+            if (arming_is_armed()) {
+                blackbox_log(ticks, flags, raw, filt, mot);
+            }
+
             HAL_IWDG_Refresh(&hiwdg1);
         }
 
@@ -246,11 +260,11 @@ int main(void)
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u drop=%lu\r\n",
+                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
                                      ticks, gyro_overrun, min_cyc, max_cyc, reset_by_watchdog,
-                                     usb_tx_dropped());
+                                     usb_tx_dropped(), blackbox_seq());
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 
