@@ -43,6 +43,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/arming.c
         Core/Inc/dshot.h
         Core/Src/dshot.c
+        Core/Inc/usb_tx.h
+        Core/Src/usb_tx.c
 )
 
 # Add STM32CubeMX generated sources

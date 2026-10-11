@@ -34,6 +34,7 @@
 #include "arming.h"
 #include "iwdg.h"
 #include "motors.h"
+#include "usb_tx.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -210,6 +211,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+        const uint32_t now_ms = HAL_GetTick();
         gyro_sample_t s;
         uint8_t have = 0;
 
@@ -227,7 +229,6 @@ int main(void)
             gy_f = gy_f + GYRO_LPF_ALPHA * (s.y - gy_f);
             gz_f = gz_f + GYRO_LPF_ALPHA * (s.z - gz_f);
 
-            const uint32_t now_ms = HAL_GetTick();
             link_ok = crsf_link_ok(now_ms);
             arming_update(now_ms);
 
@@ -241,17 +242,19 @@ int main(void)
         }
 
         static uint32_t last_ms = 0;
-        if (HAL_GetTick() - last_ms >= 1000) {
+        if (now_ms - last_ms >= 1000) {
             last_ms += 1000;
-            // One CDC call only: two back to back lose the second
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u\r\n",
+                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u drop=%lu\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     ticks, gyro_overrun, min_cyc, max_cyc, reset_by_watchdog);
-            CDC_Transmit_FS((uint8_t *) text, len);
+                                     ticks, gyro_overrun, min_cyc, max_cyc, reset_by_watchdog,
+                                     usb_tx_dropped());
+            usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
+
+        usb_tx_flush();
     }
   /* USER CODE END 3 */
 }
