@@ -7,6 +7,8 @@
 #define MOTOR_MIN_US 1000
 #define MOTOR_MAX_US 2000
 
+// What actually reached the timers, after clamping. The blackbox logs this rather
+// than what main.c asked for, or a clamp would be invisible in the log.
 static uint16_t applied[4];
 
 static uint16_t clamp_us(uint16_t us) {

@@ -240,14 +240,18 @@ int main(void)
                 motors_stop();
             }
 
+            // Logged after the motors are written: this is the outcome of the
+            // cycle, not a halfway state the aircraft never actually had.
             const int16_t raw[3]  = {s.x, s.y, s.z};
             const float   filt[3] = {gx_f, gy_f, gz_f};
             const uint8_t flags   = (arming_is_armed() ? BLACKBOX_FLAG_ARMED : 0u)
                                   | (link_ok ? BLACKBOX_FLAG_LINK : 0u);
 
             uint16_t mot[4];
-            motors_get(mot);
+            motors_get(mot); // what the timers got, clamping included
 
+            // Armed only, as Betaflight does: ungated, the ring fills 0.13 s after
+            // boot and everything is discarded until a reader shows up.
             if (arming_is_armed()) {
                 blackbox_log(ticks, flags, raw, filt, mot);
             }
