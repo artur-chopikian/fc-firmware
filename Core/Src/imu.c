@@ -40,13 +40,18 @@ uint8_t imu_read(uint8_t reg) {
     return rx[1];
 }
 
-void imu_read_gyro(int16_t *gx, int16_t *gy, int16_t *gz) {
+HAL_StatusTypeDef imu_read_gyro(int16_t *gx, int16_t *gy, int16_t *gz) {
     const uint8_t tx[7] = {GYRO_DATA_X1 | 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     uint8_t rx[7];
 
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 1); // called from the 2 kHz ISR: a 10 ms stall would cost 20 control cycles
+    // Called from the 2 kHz ISR, so the timeout is 1 ms: one stall costs two control cycles.
+    // A failure returns here before rx[] is unpacked, so the caller never sees stale samples.
+    HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(&hspi1, tx, rx, sizeof tx, 1);
     HAL_GPIO_WritePin(IMU_CS_GPIO_Port, IMU_CS_Pin, GPIO_PIN_SET);
+    if (status != HAL_OK) {
+        return status;
+    }
 
     const int16_t raw_x = (int16_t) ((rx[1] << 8) | rx[2]);
     const int16_t raw_y = (int16_t) ((rx[3] << 8) | rx[4]);
@@ -55,4 +60,6 @@ void imu_read_gyro(int16_t *gx, int16_t *gy, int16_t *gz) {
     *gx = (int16_t) -raw_x;
     *gy = (int16_t) -raw_y;
     *gz = (int16_t) ((rx[5] << 8) | rx[6]);
+
+    return HAL_OK;
 }
