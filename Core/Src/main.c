@@ -66,9 +66,10 @@ static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
 
-static volatile gyro_sample_t gyro_raw; // written by the TIM6 ISR, read by the loop
+static volatile gyro_sample_t gyro_raw = {0,0,0}; // written by the TIM6 ISR, read by the loop
 static volatile uint8_t gyro_ready; // ISR raises it, the loop clears it under a critical section
 static volatile uint32_t gyro_overrun; // the loop missed a sample: the ISR overwrote an unread one
+static volatile uint32_t gyro_err; // SPI read failed: bus or sensor, not loop timing
 
 static volatile uint32_t last_cyc = 0; // CYCCNT at the previous interrupt
 static volatile uint32_t min_cyc = 0xFFFFFFFF; // start huge so the first interval replaces it
@@ -111,7 +112,11 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     ticks++;
 
     int16_t x, y, z;
-    imu_read_gyro(&x, &y, &z);
+    HAL_StatusTypeDef status = imu_read_gyro(&x, &y, &z);
+    if (status != HAL_OK) {
+        gyro_err++;
+        return;
+    }
     gyro_raw.x = x;
     gyro_raw.y = y;
     gyro_raw.z = z;
@@ -213,7 +218,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
         const uint32_t now_ms = HAL_GetTick();
-        gyro_sample_t s;
+        gyro_sample_t s = {0,0,0};
         uint8_t have = 0;
 
         // Copy and clear together, or a sample is either lost or consumed twice
@@ -257,6 +262,12 @@ int main(void)
             }
 
             HAL_IWDG_Refresh(&hiwdg1);
+
+            static uint32_t led_ms = 0;
+            if (now_ms - led_ms >= 250) {
+                led_ms = now_ms;
+                HAL_GPIO_TogglePin(LED_GREEN_GPIO_Port, LED_GREEN_Pin);
+            }
         }
 
         static uint32_t last_ms = 0;
@@ -264,10 +275,10 @@ int main(void)
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu\r\n",
+                                     "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     ticks, gyro_overrun, min_cyc, max_cyc, reset_by_watchdog,
+                                     ticks, gyro_overrun, gyro_err, min_cyc, max_cyc, reset_by_watchdog,
                                      usb_tx_dropped(), blackbox_seq());
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
