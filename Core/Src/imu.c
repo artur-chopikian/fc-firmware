@@ -10,14 +10,15 @@ static const uint8_t GYRO_CONFIG0 = 0x4F;
 static const uint8_t ACCEL_CONFIG0 = 0x50;
 
 void imu_init(void) {
-    imu_write(PWR_MGMT0, 0x0F);
-    HAL_Delay(500);
+    imu_write(PWR_MGMT0, 0x0F); // gyro + accel to Low Noise
+    HAL_Delay(1); // 200 us min after OFF->LN (DS-000347 14.36); HAL_Delay granularity is 1 ms
 
-    imu_write(GYRO_CONFIG0, 0x05);
-    HAL_Delay(500);
+    imu_write(GYRO_CONFIG0, 0x05); // +-2000 dps, ODR 2 kHz - matches the 2 kHz TIM6 loop
+    imu_write(ACCEL_CONFIG0, 0x06); // +-16 g, ODR 1 kHz - the reset value, written to make it explicit
 
-    imu_write(ACCEL_CONFIG0, 0x06);
-    HAL_Delay(500);
+    // The gyro's drive mass spins up to 27 kHz before any reading means anything:
+    // 30 ms typ (DS-000347 Table 1), characterised not tested, no max given - hence the margin.
+    HAL_Delay(50);
 }
 
 void imu_write(uint8_t reg, uint8_t value) {
