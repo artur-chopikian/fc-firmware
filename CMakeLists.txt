@@ -47,6 +47,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/usb_tx.c
         Core/Inc/blackbox.h
         Core/Src/blackbox.c
+        Core/Inc/attitude.h
+        Core/Src/attitude.c
 )
 
 # Add STM32CubeMX generated sources

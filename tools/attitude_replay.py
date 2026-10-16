@@ -2,17 +2,15 @@
 """Replay an ArduPilot dataflash log through our attitude estimator and compare
 its roll and pitch with ArduPilot's own (ATT, 10 Hz).
 
-The estimator lives in tools/attitude.py and is written by hand: a class
-`Estimator` with `update(gyro, accel, dt)` returning (roll_deg, pitch_deg).
-gyro is rad/s, accel m/s^2, both 3-tuples in the body frame (x fwd, y right,
-z down), dt in seconds. This file only feeds it and scores it.
+The estimator is the firmware's own Core/Src/attitude.c, built for the host as
+build/host/replay_attitude; this script only feeds it and scores it. Use make:
 
-    python3 tools/attitude_replay.py backup/logs/log_12_UnknownDate.bin
-    python3 tools/attitude_replay.py LOG --from 70 --to 124    # flight only
+    make replay                              # log_12, flight only
+    make replay ARGS="--to 143"              # with the hand-flip after disarm
 
 Needs numpy. The plot is ASCII, like gyro_spectrum.py.
 """
-import argparse, importlib, math, os, sys
+import argparse, os, subprocess, sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -71,23 +69,33 @@ def main():
     ap.add_argument("--instance", type=int, default=0,
                     help="IMU instance; GYR 2/3 share 0/1's timestamps with less noise, "
                          "probably post-filter (unverified) and with no ACC of their own")
-    ap.add_argument("--module", default="attitude", help="module in tools/ that holds Estimator")
+    ap.add_argument("--bin", default="build/host/replay_attitude", help="host build of attitude.c")
     ap.add_argument("--from", dest="t_from", type=float, help="score from this time, s")
     ap.add_argument("--to", dest="t_to", type=float, help="score up to this time, s")
     args = ap.parse_args()
 
     g_t, gyro, a_t, acc, (att_t, att_roll, att_pitch) = load(args.log, args.instance)
-    est = importlib.import_module(args.module).Estimator()
 
     # Gyro and accel are separate samples, not pairs: each gyro step uses the
     # newest accel sample taken at or before it.
     ai = np.searchsorted(a_t, g_t, side="right") - 1
     start = int(np.argmax(ai >= 0))
+    k = np.arange(start + 1, len(g_t))
+    rec = np.empty((len(k), 7), "<f4")
+    rec[:, 0] = (g_t[k] - g_t[k - 1]) * 1e-6
+    rec[:, 1:4] = gyro[k]
+    rec[:, 4:7] = acc[ai[k]]
+    run = subprocess.run([args.bin], input=rec.tobytes(), capture_output=True)
+    if run.returncode:
+        sys.stderr.write(run.stderr.decode(errors="replace"))
+        raise SystemExit(f"{args.bin} exited with {run.returncode}")
+    out = np.frombuffer(run.stdout, "<f4").reshape(-1, 2)
+    if len(out) != len(k):
+        raise SystemExit(f"{args.bin} returned {len(out)} records for {len(k)}")
     roll = np.full(len(g_t), np.nan)
     pitch = np.full(len(g_t), np.nan)
-    for k in range(start + 1, len(g_t)):
-        dt = (g_t[k] - g_t[k - 1]) * 1e-6
-        roll[k], pitch[k] = est.update(tuple(gyro[k]), tuple(acc[ai[k]]), dt)
+    roll[k] = np.degrees(out[:, 0])
+    pitch[k] = np.degrees(out[:, 1])
 
     # Score at ATT timestamps, with ours taken at the newest gyro step before each.
     sel = (att_t >= g_t[start + 1]) & (att_t <= g_t[-1])

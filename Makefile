@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor clean restore-ardupilot test
+.PHONY: help build flash wait-dfu dfu monitor clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -19,6 +19,7 @@ help:
 	@echo "make dfu                check that the board is in DFU mode"
 	@echo "make monitor            open the board's USB serial port (quit: Ctrl-A, K, Y)"
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
+	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -70,6 +71,18 @@ $(HOST_BUILD)/test_%: test/test_%.c Core/Src/%.c Core/Inc/%.h test/test.h
 test: $(TESTS)
 	@test -n "$(TESTS)" || { echo "no test/test_*.c yet"; exit 1; }
 	@for t in $(TESTS); do echo "== $$t"; $$t || exit 1; done
+
+# The log replay feeds attitude.c the gyro and accel of a real flight. By default log_12's
+# hover, cut before 136 s: after that it is disarmed and turned over by hand.
+LOG  ?= backup/logs/log_12_UnknownDate.bin
+ARGS ?= --to 136
+
+$(HOST_BUILD)/replay_attitude: test/replay_attitude.c Core/Src/attitude.c Core/Inc/attitude.h
+	@mkdir -p $(HOST_BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) $< Core/Src/attitude.c -lm -o $@
+
+replay: $(HOST_BUILD)/replay_attitude
+	python3 tools/attitude_replay.py $(LOG) --bin $< $(ARGS)
 
 clean:
 	rm -rf build
