@@ -8,8 +8,9 @@
 // (0, 0, -9.81): it measures the push of whatever holds the board up, not gravity.
 
 struct attitude {
-    float roll;   // rad, right side down is positive
-    float pitch;  // rad, nose up is positive
+    float roll; // rad, right side down is positive
+    float pitch; // rad, nose up is positive
+    float accel_f[3];
 };
 
 void attitude_init(struct attitude *att);
