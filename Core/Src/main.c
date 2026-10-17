@@ -73,7 +73,13 @@ static const float LOOP_DT = 0.0005f; // TIM6 period, s
 static struct attitude att; // written and read by the loop only
 static uint32_t att_tick;   // tick of the last sample the filter got
 
-static char text[256];
+// Gyro bias: the average of the first samples after boot, taken while the board stands still
+static const uint32_t GYRO_CAL_SAMPLES = 1000; // 0.5 s at 2 kHz
+static int32_t gyro_cal_sum[3];                // 1000 int16_t values overflow an int16_t
+static uint32_t gyro_cal_count;
+static float gyro_bias[3];                     // sensor LSB
+
+static char text[320];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
@@ -255,11 +261,28 @@ int main(void)
             // dt from the ticks, not a constant: a sample the loop missed makes this step 1 ms
             const float dt = (float) (s.tick - att_tick) * LOOP_DT;
             att_tick = s.tick;
-            const float gyro_si[3] = {(float) s.x * GYRO_RAD_PER_LSB, (float) s.y * GYRO_RAD_PER_LSB,
-                                      (float) s.z * GYRO_RAD_PER_LSB};
-            const float accel_si[3] = {(float) s.ax * ACCEL_MS2_PER_LSB, (float) s.ay * ACCEL_MS2_PER_LSB,
-                                       (float) s.az * ACCEL_MS2_PER_LSB};
-            attitude_update(&att, gyro_si, accel_si, dt);
+
+            // Gyro calibration starts here: the first GYRO_CAL_SAMPLES samples after boot only
+            // build the bias. Only the filter waits for it: arming, motors and the watchdog
+            // below run every cycle, or the 50 ms watchdog bites during the 0.5 s.
+            if (gyro_cal_count < GYRO_CAL_SAMPLES) {
+                gyro_cal_sum[0] += s.x;
+                gyro_cal_sum[1] += s.y;
+                gyro_cal_sum[2] += s.z;
+                gyro_cal_count++;
+                if (gyro_cal_count == GYRO_CAL_SAMPLES) {
+                    for (int i = 0; i < 3; i++) {
+                        gyro_bias[i] = (float) gyro_cal_sum[i] / (float) GYRO_CAL_SAMPLES;
+                    }
+                }
+            } else {
+                const float gyro_si[3] = {((float) s.x - gyro_bias[0]) * GYRO_RAD_PER_LSB,
+                                          ((float) s.y - gyro_bias[1]) * GYRO_RAD_PER_LSB,
+                                          ((float) s.z - gyro_bias[2]) * GYRO_RAD_PER_LSB};
+                const float accel_si[3] = {(float) s.ax * ACCEL_MS2_PER_LSB, (float) s.ay * ACCEL_MS2_PER_LSB,
+                                           (float) s.az * ACCEL_MS2_PER_LSB};
+                attitude_update(&att, gyro_si, accel_si, dt);
+            }
 
             link_ok = crsf_link_ok(now_ms);
             arming_update(now_ms);
@@ -302,13 +325,14 @@ int main(void)
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
                                      "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu  "
-                                     "roll=%+6.1f pitch=%+6.1f acc=%+6.2f %+6.2f %+6.2f\r\n",
+                                     "roll=%+6.1f pitch=%+6.1f acc=%+6.2f %+6.2f %+6.2f bias=%+5.2f %+5.2f %+5.2f\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
                                      ticks, gyro_overrun, gyro_err, min_cyc, max_cyc, reset_by_watchdog,
                                      usb_tx_dropped(), blackbox_seq(),
                                      att.roll * 57.29578f, att.pitch * 57.29578f,
-                                     att.accel_f[0], att.accel_f[1], att.accel_f[2]);
+                                     att.accel_f[0], att.accel_f[1], att.accel_f[2],
+                                     gyro_bias[0] / 16.4f, gyro_bias[1] / 16.4f, gyro_bias[2] / 16.4f);
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 
