@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor clean restore-ardupilot
+.PHONY: help build flash wait-dfu dfu monitor clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -18,6 +18,8 @@ help:
 	@echo "make wait-dfu           block until the board appears in DFU mode"
 	@echo "make dfu                check that the board is in DFU mode"
 	@echo "make monitor            open the board's USB serial port (quit: Ctrl-A, K, Y)"
+	@echo "make test               build and run the host-side tests in test/ (no board needed)"
+	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -52,6 +54,35 @@ dfu:
 monitor:
 	@test -n "$(PORT)" || { echo "no /dev/cu.usbmodem* port - is the board plugged in and running?"; exit 1; }
 	screen $(PORT)
+
+# Host-side tests: test/test_X.c is built with the Mac's own compiler against Core/Src/X.c, so
+# only modules with no HAL dependency can be tested. -Wdouble-promotion flags double math that
+# would slip into float code; the sanitizers catch out-of-bounds and undefined behaviour.
+HOST_CC     ?= cc
+HOST_BUILD  := build/host
+HOST_CFLAGS := -std=c11 -g -O1 -Wall -Wextra -Werror -Wdouble-promotion -Wfloat-conversion \
+               -fsanitize=address,undefined -fno-omit-frame-pointer -ICore/Inc -Itest
+TESTS       := $(patsubst test/test_%.c,$(HOST_BUILD)/test_%,$(wildcard test/test_*.c))
+
+$(HOST_BUILD)/test_%: test/test_%.c Core/Src/%.c Core/Inc/%.h test/test.h
+	@mkdir -p $(HOST_BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) $< Core/Src/$*.c -lm -o $@
+
+test: $(TESTS)
+	@test -n "$(TESTS)" || { echo "no test/test_*.c yet"; exit 1; }
+	@for t in $(TESTS); do echo "== $$t"; $$t || exit 1; done
+
+# The log replay feeds attitude.c the gyro and accel of a real flight. By default log_12's
+# hover, cut before 136 s: after that it is disarmed and turned over by hand.
+LOG  ?= backup/logs/log_12_UnknownDate.bin
+ARGS ?= --to 136
+
+$(HOST_BUILD)/replay_attitude: test/replay_attitude.c Core/Src/attitude.c Core/Inc/attitude.h
+	@mkdir -p $(HOST_BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) $< Core/Src/attitude.c -lm -o $@
+
+replay: $(HOST_BUILD)/replay_attitude
+	python3 tools/attitude_replay.py $(LOG) --bin $< $(ARGS)
 
 clean:
 	rm -rf build

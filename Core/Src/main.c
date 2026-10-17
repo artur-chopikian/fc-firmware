@@ -36,13 +36,16 @@
 #include "motors.h"
 #include "usb_tx.h"
 #include "blackbox.h"
+#include "attitude.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 typedef struct {
-    int16_t x, y, z;
-} gyro_sample_t;
+    int16_t x, y, z;    // gyro
+    int16_t ax, ay, az; // accel
+    uint32_t tick;      // `ticks` when it was read, so the loop can tell a missed sample
+} imu_sample_t;
 
 /* USER CODE END PTD */
 
@@ -61,12 +64,27 @@ typedef struct {
 /* USER CODE BEGIN PV */
 static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
 
-static char text[192];
+// Sensor LSB to SI units for the attitude filter: 16.4 LSB per deg/s (DS-000347 Table 1),
+// 2048 LSB per g at +-16 g (as Betaflight's icm426xx driver has it)
+static const float GYRO_RAD_PER_LSB = (1.0f / 16.4f) * (3.14159265f / 180.0f);
+static const float ACCEL_MS2_PER_LSB = 9.80665f / 2048.0f;
+static const float LOOP_DT = 0.0005f; // TIM6 period, s
+
+static struct attitude att; // written and read by the loop only
+static uint32_t att_tick;   // tick of the last sample the filter got
+
+// Gyro bias: the average of the first samples after boot, taken while the board stands still
+static const uint32_t GYRO_CAL_SAMPLES = 1000; // 0.5 s at 2 kHz
+static int32_t gyro_cal_sum[3];                // 1000 int16_t values overflow an int16_t
+static uint32_t gyro_cal_count;
+static float gyro_bias[3];                     // sensor LSB
+
+static char text[320];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
 
-static volatile gyro_sample_t gyro_raw = {0,0,0}; // written by the TIM6 ISR, read by the loop
+static volatile imu_sample_t imu_raw; // written by the TIM6 ISR, read by the loop
 static volatile uint8_t gyro_ready; // ISR raises it, the loop clears it under a critical section
 static volatile uint32_t gyro_overrun; // the loop missed a sample: the ISR overwrote an unread one
 static volatile uint32_t gyro_err; // SPI read failed: bus or sensor, not loop timing
@@ -111,15 +129,19 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
 
     ticks++;
 
-    int16_t x, y, z;
-    HAL_StatusTypeDef status = imu_read_gyro(&x, &y, &z);
+    int16_t g[3], a[3];
+    HAL_StatusTypeDef status = imu_read_sample(g, a);
     if (status != HAL_OK) {
         gyro_err++;
         return;
     }
-    gyro_raw.x = x;
-    gyro_raw.y = y;
-    gyro_raw.z = z;
+    imu_raw.x = g[0];
+    imu_raw.y = g[1];
+    imu_raw.z = g[2];
+    imu_raw.ax = a[0];
+    imu_raw.ay = a[1];
+    imu_raw.az = a[2];
+    imu_raw.tick = ticks;
 
     // The control loop runs in thread mode, as it does in Betaflight, ArduPilot and PX4:
     // nothing blocking belongs in a handler that cannot be pre-empted.
@@ -201,6 +223,7 @@ int main(void)
     __HAL_RCC_CLEAR_RESET_FLAGS();
 
   imu_init();
+  attitude_init(&att);
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
   DWT->CYCCNT = 0; // start counting from zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
@@ -218,13 +241,13 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
         const uint32_t now_ms = HAL_GetTick();
-        gyro_sample_t s = {0,0,0};
+        imu_sample_t s = {0};
         uint8_t have = 0;
 
         // Copy and clear together, or a sample is either lost or consumed twice
         __disable_irq();
         if (gyro_ready) {
-            s = gyro_raw;
+            s = imu_raw;
             gyro_ready = 0;
             have = 1;
         }
@@ -234,6 +257,32 @@ int main(void)
             gx_f = gx_f + GYRO_LPF_ALPHA * (s.x - gx_f);
             gy_f = gy_f + GYRO_LPF_ALPHA * (s.y - gy_f);
             gz_f = gz_f + GYRO_LPF_ALPHA * (s.z - gz_f);
+
+            // dt from the ticks, not a constant: a sample the loop missed makes this step 1 ms
+            const float dt = (float) (s.tick - att_tick) * LOOP_DT;
+            att_tick = s.tick;
+
+            // Gyro calibration starts here: the first GYRO_CAL_SAMPLES samples after boot only
+            // build the bias. Only the filter waits for it: arming, motors and the watchdog
+            // below run every cycle, or the 50 ms watchdog bites during the 0.5 s.
+            if (gyro_cal_count < GYRO_CAL_SAMPLES) {
+                gyro_cal_sum[0] += s.x;
+                gyro_cal_sum[1] += s.y;
+                gyro_cal_sum[2] += s.z;
+                gyro_cal_count++;
+                if (gyro_cal_count == GYRO_CAL_SAMPLES) {
+                    for (int i = 0; i < 3; i++) {
+                        gyro_bias[i] = (float) gyro_cal_sum[i] / (float) GYRO_CAL_SAMPLES;
+                    }
+                }
+            } else {
+                const float gyro_si[3] = {((float) s.x - gyro_bias[0]) * GYRO_RAD_PER_LSB,
+                                          ((float) s.y - gyro_bias[1]) * GYRO_RAD_PER_LSB,
+                                          ((float) s.z - gyro_bias[2]) * GYRO_RAD_PER_LSB};
+                const float accel_si[3] = {(float) s.ax * ACCEL_MS2_PER_LSB, (float) s.ay * ACCEL_MS2_PER_LSB,
+                                           (float) s.az * ACCEL_MS2_PER_LSB};
+                attitude_update(&att, gyro_si, accel_si, dt);
+            }
 
             link_ok = crsf_link_ok(now_ms);
             arming_update(now_ms);
@@ -275,11 +324,15 @@ int main(void)
             last_ms += 1000;
             const int len = snprintf(text, sizeof text,
                                      "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu\r\n",
+                                     "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu  "
+                                     "roll=%+6.1f pitch=%+6.1f acc=%+6.2f %+6.2f %+6.2f bias=%+5.2f %+5.2f %+5.2f\r\n",
                                      crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
                                      crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
                                      ticks, gyro_overrun, gyro_err, min_cyc, max_cyc, reset_by_watchdog,
-                                     usb_tx_dropped(), blackbox_seq());
+                                     usb_tx_dropped(), blackbox_seq(),
+                                     att.roll * 57.29578f, att.pitch * 57.29578f,
+                                     att.accel_f[0], att.accel_f[1], att.accel_f[2],
+                                     gyro_bias[0] / 16.4f, gyro_bias[1] / 16.4f, gyro_bias[2] / 16.4f);
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 
