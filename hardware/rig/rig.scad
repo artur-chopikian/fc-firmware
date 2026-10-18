@@ -51,9 +51,10 @@ splice_t     = 4;
 yaw_block_h  = 8;                                  // below the outer ring
 yaw_top      = -(outer_r_out + yaw_block_h);       // block bottom
 post_top     = yaw_top - 1.6 - 0.4;                // an M8 washer as the yaw collar, + clearance
-base_t       = 6;
+base_t       = 8;
 post_h       = yaw_w + 3 + 15;                     // seat, lip, room for the M8 head
-base_size    = 180;
+foot         = [140, 60];                          // clamped to a table edge, or screwed down
+foot_x0      = -25;                                // the post sits at x = 0, the foot runs to +x
 
 $fn = 64;
 
@@ -168,18 +169,24 @@ module holder() {
 }
 
 // ---- base -------------------------------------------------------------------------------
+// The foot: the 608 post on a strip that a clamp holds to the table edge, so no plate.
 module base() {
+    z0 = post_top - post_h - base_t;
     difference() {
         union() {
-            translate([-base_size / 2, -base_size / 2, post_top - post_h - base_t]) cube([base_size, base_size, base_t]);
+            translate([foot_x0, -foot[1] / 2, z0]) cube([foot[0], foot[1], base_t]);
             translate([0, 0, post_top - post_h]) cylinder(d = 34, h = post_h);
             translate([0, 0, post_top - 4]) cylinder(d = 50, h = 4);   // flange for the yaw lock
+            hull() {                                                   // rib from the post along the strip
+                translate([0, -4, post_top - 6]) cube([1, 8, 1]);
+                translate([0, -4, z0]) cube([75, 8, base_t]);
+            }
         }
-        translate([0, 0, post_top - yaw_w]) cylinder(d = yaw_d, h = yaw_w + 1);              // 608 seat
-        translate([0, 0, post_top - post_h - base_t - 1]) cylinder(d = yaw_pass, h = post_h + base_t); // to the M8 head
-        for (s = [-1, 1]) translate([s * 20, 10, post_top - 10]) cylinder(d = tie, h = 20);   // yaw lock
-        for (x = [-1, 1], y = [-1, 1])                                                        // to the bench
-            translate([x * (base_size / 2 - 10), y * (base_size / 2 - 10), post_top - post_h - base_t - 1]) cylinder(d = 4.5, h = base_t + 2);
+        translate([0, 0, post_top - yaw_w]) cylinder(d = yaw_d, h = yaw_w + 1);    // 608 seat
+        translate([0, 0, z0 - 1]) cylinder(d = yaw_pass, h = post_h + base_t);     // to the M8 head
+        for (s = [-1, 1]) translate([s * 20, 10, post_top - 10]) cylinder(d = tie, h = 20); // yaw lock
+        for (x = [-15, foot_x0 + foot[0] - 10], y = [-20, 20])                     // screws, if not clamped
+            translate([x, y, z0 - 1]) cylinder(d = 4.5, h = base_t + 2);
     }
 }
 

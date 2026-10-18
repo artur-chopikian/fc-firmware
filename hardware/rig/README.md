@@ -24,7 +24,7 @@ takes it straight; the holder (247 × 50 mm) goes diagonally.
 | `mid_ring_pin` — roll bolt and nut | 2 | 196 × 49 × 16 |
 | `mid_ring_bearing` — pitch bearing seat | 2 | 196 × 49 × 16 |
 | `holder` | 1 | 247 × 50 × 33 |
-| `base` | 1 | 180 × 180 × 31 |
+| `base` — the foot: yaw post on a strip for a clamp | 1 | 140 × 60 × 33 |
 | `outer_splice` | 8 | 64 × 15 × 4 |
 | `mid_splice` | 8 | 58 × 15 × 4 |
 | `collar` — spacer, M3 | 4 | Ø5.5 × 11 |
@@ -43,7 +43,8 @@ Each ring is four quarters joined at 45° + k·90°, a splice plate on both face
 | M8 × 30 + nut + washer | 1 | yaw; the washer is the collar on the inner race |
 | Velcro strap, 25 mm | 2 | drone to the holder |
 | zip ties, ≤ 3.6 mm | a few | locking an axis |
-| wood screws, Ø4 | 4 | base to the bench |
+| clamp (струбцина), ≥ 60 mm opening | 1 | the foot to the table edge |
+| or wood screws, Ø4 | 4 | the foot to a board, instead of the clamp |
 
 Not checked: that 623ZZ are easy to buy here. They are the common 3D-printer idler bearing; 603ZZ (3 × 9 × 5)
 would need the seat changed (`brg_d`, `brg_w`).
@@ -60,4 +61,5 @@ would need the seat changed (`brg_d`, `brg_w`).
   pitch and roll. Off, the gimbal tips on its own and I has to hold it up
 - **Locking axes for single-axis tuning.** Each pivot has zip-tie holes either side of it on both members; a tie
   through both stops that axis. For roll alone, lock pitch and yaw
-- Screw the base to the bench: the gimbal stands ~350 mm tall on a 180 mm base
+- Clamp the foot's free end to the table edge, or screw it down: the gimbal stands ~350 mm tall on a 60 mm strip
+  and will not stand on its own
