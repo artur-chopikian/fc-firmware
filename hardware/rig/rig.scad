@@ -309,6 +309,12 @@ module outer_hw() {
     splice_hw(outer_r_in, outer_r_out);
 }
 
+// Splice plates in place: one on each face of every joint.
+module splices_at_joints(r_in, r_out) {
+    for (j = joints(), s = [-1, 1])
+        rotate([0, 0, j]) translate([0, 0, s * (ring_t + splice_t) / 2]) splice(r_in, r_out);
+}
+
 // ---- parts and assembly -----------------------------------------------------------------
 module drone_ghost() {
     %for (a = [45, 135, 225, 315]) at(a, 149 / 2) translate([0, 0, 8]) cylinder(r = 38, h = 1); // prop discs
@@ -317,8 +323,12 @@ module drone_ghost() {
 
 if (part == "assembly") {
     color("SteelBlue") base();
-    color("Orange") rotate([90, 0, 0]) { outer_ring(); outer_hw(); }
-    color("Gold") { mid_ring(); mid_hw(); }
+    rotate([90, 0, 0]) {
+        color("Orange") { outer_ring(); splices_at_joints(outer_r_in, outer_r_out); }
+        color("DimGray") outer_hw();            // screw heads, nuts, screw tips
+    }
+    color("Gold") { mid_ring(); splices_at_joints(mid_r_in, mid_r_out); }
+    color("DimGray") mid_hw();
     color("Tomato") holder();
     drone_ghost();
 } else if (part == "outer_ring_pivot") {
