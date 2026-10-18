@@ -49,6 +49,10 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/blackbox.c
         Core/Inc/attitude.h
         Core/Src/attitude.c
+        Core/Inc/mixer.h
+        Core/Src/mixer.c
+        Core/Inc/pid.h
+        Core/Src/pid.c
 )
 
 # Add STM32CubeMX generated sources

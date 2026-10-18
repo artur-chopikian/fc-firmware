@@ -37,6 +37,8 @@
 #include "usb_tx.h"
 #include "blackbox.h"
 #include "attitude.h"
+#include "pid.h"
+#include "mixer.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -79,7 +81,28 @@ static int32_t gyro_cal_sum[3];                // 1000 int16_t values overflow a
 static uint32_t gyro_cal_count;
 static float gyro_bias[3];                     // sensor LSB
 
-static char text[320];
+// Rate loop. Starting gains are ArduPilot's for this aircraft (backup/params), moved
+// to our units: ArduPilot works in rad/s and its mixer scales each axis to +-0.5,
+// ours to +-1, so kp, ki, kd = ATC_RAT_xxx * (pi/180) * 0.5. Approximate - ArduPilot
+// also linearises thrust (MOT_THST_EXPO) - so a start for the rig, not a tune.
+static const float RATE_RP_MAX = 360.0f;    // deg/s at full stick, ACRO_RP_RATE
+static const float RATE_Y_MAX = 166.5f;     // deg/s at full stick, ACRO_Y_RATE
+static const float AP_TO_OURS = (3.14159265f / 180.0f) * 0.5f;
+static const float D_ALPHA_30HZ = 0.086f;   // ATC_RAT_RLL/PIT_FLTD = 30 Hz at 2 kHz
+static const float I_LIMIT = 0.25f;         // ATC_RAT_xxx_IMAX 0.5, on our scale
+// Armed motors never drop below this: a stopped motor restarts late and may desync.
+// Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
+// for both until they are split. 0.05 felt weak on the bench.
+static const float MOTOR_IDLE = 0.07f;
+
+static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop only
+
+// Filled by the rate loop each cycle, printed by the telemetry line: roll, pitch, yaw
+static float setpoint[3]; // deg/s, from the sticks (step 2)
+static float throttle;    // 0..1, from the throttle stick (step 2)
+static float correction[3]; // from the PIDs (step 3), 0 on the ground (step 4)
+
+static char text[192];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
@@ -98,6 +121,7 @@ static volatile uint32_t crsf_count = 0; // bytes received so far
 static volatile uint32_t crsf_errors = 0;
 static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, so keep a copy
 
+static uint32_t link_lost; // times the link dropped since boot
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 
 static uint8_t reset_by_watchdog;
@@ -112,6 +136,12 @@ void PeriphCommonClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+// A stick as -1..+1, centre 0. Float before the subtraction: in integers, half a stick
+// (1750 us) would divide down to 0.
+static float stick(uint8_t ch) {
+    return ((float) crsf_to_us(crsf_channel(ch)) - 1500.0f) / 500.0f;
+}
+
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
     if (htim->Instance != TIM6) {
         return;
@@ -224,6 +254,10 @@ int main(void)
 
   imu_init();
   attitude_init(&att);
+  //                     kp                   ki                   kd                    d filter      I limit
+  pid_init(&pid_roll,  0.09f  * AP_TO_OURS, 0.09f  * AP_TO_OURS, 0.001f * AP_TO_OURS, D_ALPHA_30HZ, I_LIMIT);
+  pid_init(&pid_pitch, 0.135f * AP_TO_OURS, 0.135f * AP_TO_OURS, 0.002f * AP_TO_OURS, D_ALPHA_30HZ, I_LIMIT);
+  pid_init(&pid_yaw,   0.18f  * AP_TO_OURS, 0.018f * AP_TO_OURS, 0.0f,                1.0f,         I_LIMIT);
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
   DWT->CYCCNT = 0; // start counting from zero
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; // start the cycle counter
@@ -284,12 +318,58 @@ int main(void)
                 attitude_update(&att, gyro_si, accel_si, dt);
             }
 
+            const uint8_t had_link = link_ok;
             link_ok = crsf_link_ok(now_ms);
-            arming_update(now_ms);
+            if (had_link && !link_ok) {
+                link_lost++; // each one disarms; at 1 Hz a short gap is otherwise invisible
+            }
+            // No arming before the gyro bias is known: `armed` stays 0 until then
+            if (gyro_cal_count >= GYRO_CAL_SAMPLES) {
+                arming_update(now_ms);
+            }
 
+            // Sticks to setpoints. Stick forward reads high but nose down is - pitch, hence
+            // the minus (ArduPilot had RC2_REVERSED = 1 for the same reason).
+            setpoint[0] = stick(0) * RATE_RP_MAX;
+            setpoint[1] = -stick(1) * RATE_RP_MAX;
+            setpoint[2] = stick(3) * RATE_Y_MAX;
+            throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
+
+            // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
+            if (!link_ok) {
+                for (int i = 0; i < 3; i++) {
+                    setpoint[i] = 0.0f;
+                }
+                throttle = 0.0f;
+            }
+
+            // Rate PIDs on the low-passed gyro, bias removed, in deg/s. They run every cycle
+            // so prev_measurement stays current and D sees no jump at arming.
+            correction[0] = pid_update(&pid_roll, setpoint[0], (gx_f - gyro_bias[0]) / 16.4f, dt);
+            correction[1] = pid_update(&pid_pitch, setpoint[1], (gy_f - gyro_bias[1]) / 16.4f, dt);
+            correction[2] = pid_update(&pid_yaw, setpoint[2], (gz_f - gyro_bias[2]) / 16.4f, dt);
+
+            // On the ground nothing accumulates and the motors do not answer the gyro:
+            // otherwise I winds up while the aircraft is handled and jolts at take-off.
+            if (!arming_is_armed() || throttle < 0.05f) {
+                pid_reset(&pid_roll);
+                pid_reset(&pid_pitch);
+                pid_reset(&pid_yaw);
+                for (int i = 0; i < 3; i++) {
+                    correction[i] = 0.0f;
+                }
+            }
+
+            // Throttle and corrections through the mixer, 0..1 per motor, onto idle..full
             if (arming_is_armed()) {
-                const uint16_t us = crsf_to_us(crsf_channel(2));
-                motors_set(us, us, us, us);
+                float out[4];
+                mixer_mix(throttle, correction[0], correction[1], correction[2], out);
+                motors_set(
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[0] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[1] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[2] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[3] * (1.0f - MOTOR_IDLE)) * 1000.0f)
+                );
             } else {
                 motors_stop();
             }
@@ -322,17 +402,25 @@ int main(void)
         static uint32_t last_ms = 0;
         if (now_ms - last_ms >= 1000) {
             last_ms += 1000;
+            uint16_t mot_now[4];
+            motors_get(mot_now);
+            static uint32_t frames_before;
+            const uint32_t frames = crsf_rc_frame_count();
+            const uint32_t fps = frames - frames_before; // the line is printed once a second
+            frames_before = frames;
+            // One line, short enough for a terminal: state, attitude, rate loop, motors, health.
+            // jit is the spread of the TIM6 period in us (cycles at 240 MHz).
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu  "
-                                     "roll=%+6.1f pitch=%+6.1f acc=%+6.2f %+6.2f %+6.2f bias=%+5.2f %+5.2f %+5.2f\r\n",
-                                     crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     ticks, gyro_overrun, gyro_err, min_cyc, max_cyc, reset_by_watchdog,
-                                     usb_tx_dropped(), blackbox_seq(),
+                                     "arm=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
+                                     "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
+                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
+                                     arming_is_armed(), crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * 57.29578f, att.pitch * 57.29578f,
-                                     att.accel_f[0], att.accel_f[1], att.accel_f[2],
-                                     gyro_bias[0] / 16.4f, gyro_bias[1] / 16.4f, gyro_bias[2] / 16.4f);
+                                     setpoint[0], setpoint[1], setpoint[2],
+                                     correction[0], correction[1], correction[2],
+                                     mot_now[0], mot_now[1], mot_now[2], mot_now[3],
+                                     gyro_overrun, gyro_err, usb_tx_dropped(),
+                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog);
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 

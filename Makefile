@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor clean restore-ardupilot test replay
+.PHONY: help build flash wait-dfu dfu monitor telemetry clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -18,6 +18,7 @@ help:
 	@echo "make wait-dfu           block until the board appears in DFU mode"
 	@echo "make dfu                check that the board is in DFU mode"
 	@echo "make monitor            open the board's USB serial port (quit: Ctrl-A, K, Y)"
+	@echo "make telemetry          print only the telemetry lines, blackbox bytes dropped (quit: Ctrl-C)"
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make clean              delete build/"
@@ -83,6 +84,10 @@ $(HOST_BUILD)/replay_attitude: test/replay_attitude.c Core/Src/attitude.c Core/I
 
 replay: $(HOST_BUILD)/replay_attitude
 	python3 tools/attitude_replay.py $(LOG) --bin $< $(ARGS)
+
+# While armed the port also carries the binary blackbox, which `screen` shows as garbage
+telemetry:
+	@python3 tools/telemetry.py $(PORT)
 
 clean:
 	rm -rf build
