@@ -92,7 +92,9 @@ telemetry:
 
 # The test gimbal: one STL per printable part, from the parametric hardware/rig/rig.scad
 RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
-             holder base outer_splice mid_splice collar_roll collar_pitch shim yaw_spacer spacer_5 spacer_2 fit_test pivot_test
+             holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
+             collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
+             fit_test pivot_test
 
 rig:
 	@mkdir -p hardware/rig/stl

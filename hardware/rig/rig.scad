@@ -9,7 +9,7 @@
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 // Pick a view in Window > Customizer, or edit the line below.
-part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, outer_splice, mid_splice, collar_roll, collar_pitch, shim, yaw_spacer, spacer_5, spacer_2, fit_test, pivot_test]
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, pivot_test]
                    
 
 // ---- the drone --------------------------------------------------------------------------
@@ -42,11 +42,13 @@ tie          = 4;                     // zip-tie holes for locking an axis
 shim_h       = 2.0;                   // 1.2 flange + 0.8 step
 collar_main  = 6.5;                   // the collar's body; steps to inner_touch at the bearing
 step_h       = 0.8;
-yaw_spacer_h = 2.5;                   // 1.5 flange + 1.0 step, one each side of the 608
+yaw_spacer_h = 3.5;                   // 1.5 flange + 2.0 step: the step passes the 608 cap
+yaw_cap_t    = 2;                     // ring over the 608's outer race: thrust lifts it otherwise
+small_bore   = 3.2;                   // M3 bore of the small printed shims and collars: more wall
 
 // ---- rings ------------------------------------------------------------------------------
 ring_w       = 12;   // radial width
-ring_t       = 12;   // axial thickness
+ring_t       = 18;   // axial thickness: the same as the bosses, so every quarter lies flat
 pivot_gap    = 3;    // between nested parts at a pivot
 ring_gap     = 8;    // mid ring to outer ring elsewhere: the pitch heads sweep through it
 segments     = 4;    // pieces per ring, joined at 45 deg + k * 90 deg; the part list assumes 4
@@ -58,7 +60,7 @@ outer_r_out  = outer_r_in + ring_w;        // 165
 holder_r     = mid_r_in - pivot_gap;       // holder end faces, 130
 
 boss_l       = 22;    // boss length along the ring
-boss_t       = 16;    // boss thickness across the ring
+boss_t       = ring_t; // ~4 mm of wall either side of a 623 seat; never thicker than the ring
 splice_deg   = 24;    // splice plate span, centred on a joint
 splice_t     = 4;
 
@@ -67,9 +69,10 @@ yaw_block_h  = 8;                                  // below the outer ring
 yaw_top      = -(outer_r_out + yaw_block_h);       // block bottom
 post_top     = yaw_top - yaw_spacer_h;             // 608 top face; the spacer fills the gap
 base_t       = 8;
-post_h       = yaw_w + 3 + 15;                     // seat, lip, room for the spacer and head
-foot         = [140, 60];                          // clamped to a table edge, or screwed down
-foot_x0      = -25;                                // the post sits at x = 0, the foot runs to +x
+post_h       = 30;                                 // seat, lip, spacer and head; cap nuts; yaw-lock holes
+post_d       = 44;                                 // wide enough for the cap screws and their nuts
+foot         = [155, 60];                          // clamped to a table edge, or screwed down
+foot_x0      = -40;                                // the post sits at x = 0, the foot runs to +x
 
 // M8 from below: head, spacer, 608, spacer, block, nut. The nut sits where the bolt ends.
 m8_end_r     = -(post_top - yaw_w - yaw_spacer_h) - m8_len;   // radius of the bolt tip
@@ -144,12 +147,13 @@ module outer_ring(a0 = 0, a1 = 360) {
     difference() {
         ring(outer_r_in, outer_r_out, a0, a1, [0, 180], [], ring_gap - pivot_gap) {
             if (a0 <= 270 && a1 >= 270)
-                at(270, outer_r_in) translate([0, -15, -15]) cube([outer_r_out - outer_r_in + yaw_block_h, 30, 30]);
+                at(270, outer_r_in) translate([0, -17, -ring_t / 2]) cube([outer_r_out - outer_r_in + yaw_block_h, 34, ring_t]);
         }
         if (a0 <= 270 && a1 >= 270) {
             at(270, outer_r_in - 1) rotate([0, 90, 0]) cylinder(d = m8, h = 40);
             // the nut drops in from inside the ring and rests where the bolt ends
-            at(270, outer_r_in - 0.01) rotate([0, 90, 0]) hex(m8_nut, m8_end_r + m8_nut_h + 0.2 - outer_r_in);
+            // flats towards the faces: (18 - 13.4) / 2 = 2.3 mm of wall each side
+            at(270, outer_r_in - 0.01) rotate([0, 90, 0]) rotate([0, 0, 30]) hex(m8_nut, m8_end_r + m8_nut_h + 0.2 - outer_r_in);
             for (s = [-1, 1]) at(270, outer_r_out) translate([2, s * 10, -50]) cylinder(d = tie, h = 100); // yaw lock
         }
     }
@@ -165,7 +169,12 @@ module splice(r_in, r_out) {
 // ---- holder -----------------------------------------------------------------------------
 holder_plate = [44, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the
                               // top (the frame sits flat) and the bottom (the print bed) are flush
-module strap_slots() { for (y = [-24, 24]) translate([-13.5, y - 2, -50]) cube([27, 4, 100]); } // 25 mm Velcro
+// Two 25 mm Velcro straps, crossing: one runs along Y through the pair at y = +-24, the other
+// along X through the pair at x = +-17.
+module strap_slots() {
+    for (y = [-24, 24]) translate([-13.5, y - 2, -50]) cube([27, 4, 100]);
+    for (x = [-17, 17]) translate([x - 2, -13.5, -50]) cube([4, 27, 100]);
+}
 
 // Under the frame, as many as it takes to put the CoM on the pitch axis.
 module spacer(t) {
@@ -190,13 +199,21 @@ module holder() {
             for (m = [0, 1]) mirror([0, m, 0]) {
                 translate([-6, 0, rib_z]) cube([12, blk_y0 + 12, 8]);                        // arm
                 translate([-20, blk_y0, rib_z]) cube([40, 12, 8]);                           // crossbar
-                for (x = [10, -18]) translate([x, blk_y0, rib_z]) cube([8, 12, -rib_z - boss_t / 2]); // risers
+                translate([-20, blk_y0, rib_z]) cube([40, 12, -rib_z - boss_t / 2]);           // riser
                 translate([-20, blk_y0, -boss_t / 2]) cube([40, holder_r - blk_y0, boss_t]); // end block
+                // 45 deg wedge under the end block's overhang, so it prints without supports;
+                // it stays well inside the mid ring's sweep (checked)
+                hull() {
+                    translate([-20, blk_y0 + 12 - 0.01, -boss_t / 2 - (holder_r - blk_y0 - 12)]) cube([40, 0.01, holder_r - blk_y0 - 12]);
+                    translate([-20, holder_r - 0.01, -boss_t / 2 - 0.01]) cube([40, 0.01, 0.01]);
+                }
             }
         }
         for (m = [0, 1]) mirror([0, m, 0]) {
             translate([0, blk_y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = m3, h = 50);    // bolt
-            translate([-m3_nut / 2, end_r0 - m3_nut_h, -m3_nut / 2 - 0.5]) cube([m3_nut, m3_nut_h, 20]); // nut slot
+            // nut slot: the nut stands on a corner (5.5 AF is 6.35 across corners), so the floor
+            // sits half that below the bolt and the nut lands centred on it
+            translate([-m3_nut / 2, end_r0 - m3_nut_h, -5.5 / cos(30) / 2 - 0.05]) cube([m3_nut, m3_nut_h, 20]);
             for (x = [-14, 14]) translate([x, end_r0 + ring_w / 2, -50]) cylinder(d = tie, h = 100);
         }
         strap_slots();
@@ -204,14 +221,16 @@ module holder() {
 }
 
 // ---- foot -------------------------------------------------------------------------------
-// The 608 post on a strip that a clamp holds to the table edge, so no plate.
+// The 608 post on a strip that a clamp holds to the table edge. The lip under the seat takes
+// the weight; yaw_cap, screwed on top, takes the thrust, which otherwise lifts the bearing out.
+cap_screw_r  = 17;
+cap_screw_a  = [90, 210, 330];
 module base() {
     z0 = post_top - post_h - base_t;
     difference() {
         union() {
             translate([foot_x0, -foot[1] / 2, z0]) cube([foot[0], foot[1], base_t]);
-            translate([0, 0, post_top - post_h]) cylinder(d = 34, h = post_h);
-            translate([0, 0, post_top - 4]) cylinder(d = 50, h = 4);   // flange for the yaw lock
+            translate([0, 0, post_top - post_h]) cylinder(d = post_d, h = post_h);
             hull() {                                                   // rib from the post along the strip
                 translate([0, -4, post_top - 6]) cube([1, 8, 1]);
                 translate([0, -4, z0]) cube([75, 8, base_t]);
@@ -219,9 +238,22 @@ module base() {
         }
         translate([0, 0, post_top - yaw_w]) cylinder(d = yaw_d, h = yaw_w + 1);    // 608 seat
         translate([0, 0, z0 - 1]) cylinder(d = yaw_pass, h = post_h + base_t);     // spacer and head
-        for (s = [-1, 1]) translate([s * 20, 10, post_top - 10]) cylinder(d = tie, h = 20); // yaw lock
-        for (x = [-15, foot_x0 + foot[0] - 10], y = [-20, 20])                     // screws, if not clamped
-            translate([x, y, z0 - 1]) cylinder(d = 4.5, h = base_t + 2);
+        for (a = cap_screw_a) rotate([0, 0, a]) {
+            translate([cap_screw_r, 0, post_top - 24]) cylinder(d = m3, h = 25);       // cap screw, M3 x 25
+            // nut slides in from the side, 18 mm down: cap 2 + 18 + nut 2.4 fits an M3 x 25
+            translate([cap_screw_r - m3_nut / cos(30) / 2, -m3_nut / 2, post_top - 18 - m3_nut_h]) cube([20, m3_nut, m3_nut_h]);
+        }
+        for (s = [-1, 1]) translate([s * 19, -25, post_top - 26]) rotate([-90, 0, 0]) cylinder(d = tie, h = 50); // yaw lock
+        for (p = [[foot_x0 + 8, -20], [foot_x0 + 8, 20], [foot_x0 + foot[0] - 10, -20], [foot_x0 + foot[0] - 10, 20]])
+            translate([p[0], p[1], z0 - 1]) cylinder(d = 4.5, h = base_t + 2);         // screws, if not clamped
+    }
+}
+
+module yaw_cap() {
+    difference() {
+        cylinder(d = post_d, h = yaw_cap_t);
+        translate([0, 0, -1]) cylinder(d = 19, h = yaw_cap_t + 2);   // over the outer race only (D2 19.2)
+        for (a = cap_screw_a) rotate([0, 0, a]) translate([cap_screw_r, 0, -1]) cylinder(d = m3, h = yaw_cap_t + 2);
     }
 }
 
@@ -234,17 +266,21 @@ module collar(len) {
             cylinder(d = collar_main, h = len - step_h);
             cylinder(d = inner_touch, h = len);
         }
-        translate([0, 0, -1]) cylinder(d = m3, h = len + 2);
+        translate([0, 0, -1]) cylinder(d = small_bore, h = len + 2);
     }
 }
 collar_roll_len  = ring_gap + ring_w - brg_w;   // mid ring face to the roll bearing: 16
 collar_pitch_len = pivot_gap + ring_w - brg_w;  // holder end to the pitch bearing: 11
+// Each pivot is clamped from both sides, so print shrinkage shows up as play or as a bearing
+// squeezed sideways. Print the nominal collars plus a set 0.3 shorter and 0.3 longer, and fit
+// whichever pair turns freely with no play.
+collar_adj   = 0.3;
 
 // Shim under the M3 head: a flange for the head, a step that touches the inner race only.
 module shim() {
     difference() {
         union() { cylinder(d = 7, h = shim_h - step_h); cylinder(d = inner_touch, h = shim_h); }
-        translate([0, 0, -1]) cylinder(d = m3, h = shim_h + 2);
+        translate([0, 0, -1]) cylinder(d = small_bore, h = shim_h + 2);
     }
 }
 
@@ -252,38 +288,52 @@ module shim() {
 module yaw_spacer() {
     difference() {
         union() { cylinder(d = 15, h = 1.5); cylinder(d = yaw_touch, h = yaw_spacer_h); }
-        translate([0, 0, -1]) cylinder(d = m8, h = yaw_spacer_h + 2);
+        translate([0, 0, -1]) cylinder(d = 8.3, h = yaw_spacer_h + 2);
     }
 }
 
 // Print first: every press fit and clearance in 0.1 mm steps, to set brg_d, yaw_d, m3,
-// m3_nut, m8, m8_nut for the printer at hand. Rows are labelled, columns 0-3 go up by 0.1.
-fit_rows = [  // label, kind, first size, depth
-    ["623", "seat", 9.9,  brg_w],      // 623 seat, with the brg_pass lip under it
-    ["M3",  "hole", 3.2,  0],
-    ["N3",  "hex",  5.6,  m3_nut_h],   // M3 nut trap, across flats
-    ["M8",  "hole", 8.3,  0],
-    ["N8",  "hex",  13.1, m8_nut_h],   // M8 nut trap, across flats
+// m3_nut, m8, m8_nut for the printer at hand. Columns 0-3 go up by 0.1. The ring holes print
+// lying down, so these do too - a horizontal hole comes out smaller than a vertical one; the
+// 608 seat prints standing up in the post, so its row stands up as well.
+fit_rows = [  // label, kind, first size, bar height (as the real part around it), depth
+    ["623", "seat", 9.9,  ring_t, 8],      // 623 seat, then the brg_pass hole, as in a boss
+    ["N3",  "hex",  5.6,  14,     6],      // M3 nut trap, flats up and down as in a ring
+    ["M3",  "hole", 3.2,  10,     6],
+    ["N8",  "hex",  13.1, ring_t, 10],     // M8 nut trap, as in the yaw block
+    ["M8",  "hole", 8.3,  14,     6],
 ];
+function fit_y(r) = r == 0 ? 0 : fit_y(r - 1) + fit_rows[r - 1][4] + 4;
 module fit_test() {
-    t = 8; pitch = 19; row = 20; x0 = 22; p608 = 26; seat608_y = len(fit_rows) * row + 8;
-    w = x0 + 3 * p608 + 16;
-    difference() {
-        cube([w, seat608_y + 30, t]);
-        for (r = [0 : len(fit_rows) - 1], i = [0 : 3]) {
-            f = fit_rows[r]; x = x0 + i * pitch; y = 12 + r * row; d = f[2] + i * 0.1;
-            if (f[1] == "seat") { translate([x, y, t - f[3]]) cylinder(d = d, h = f[3] + 1); translate([x, y, -1]) cylinder(d = brg_pass, h = t); }
-            if (f[1] == "hole") translate([x, y, -1]) cylinder(d = d, h = t + 2);
-            if (f[1] == "hex")  { translate([x, y, t - f[3]]) rotate([0, 0, 30]) hex(d, f[3] + 1); translate([x, y, -1]) cylinder(d = f[2] < 10 ? 3.4 : 8.6, h = t); }
+    pitch = 15; x0 = 14; w = x0 + 4 * pitch;
+    for (r = [0 : len(fit_rows) - 1]) {
+        f = fit_rows[r]; h = f[3]; dep = f[4];
+        translate([0, fit_y(r), 0]) difference() {
+            cube([w, dep, h]);
+            for (i = [0 : 3]) {
+                x = x0 + i * pitch; d = f[2] + i * 0.1;
+                if (f[1] == "seat") {
+                    translate([x, -1, h / 2]) rotate([-90, 0, 0]) cylinder(d = d, h = brg_w + 1);
+                    translate([x, -1, h / 2]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = dep + 2);
+                }
+                if (f[1] == "hole") translate([x, -1, h / 2]) rotate([-90, 0, 0]) cylinder(d = d, h = dep + 2);
+                if (f[1] == "hex") {
+                    translate([x, -1, h / 2]) rotate([-90, 0, 0]) rotate([0, 0, 30]) hex(d, (d < 10 ? m3_nut_h : m8_nut_h) + 1);
+                    translate([x, -1, h / 2]) rotate([-90, 0, 0]) cylinder(d = d < 10 ? m3 : m8, h = dep + 2);
+                }
+                translate([x - 1.5, dep / 2 - 2, h - 0.6]) linear_extrude(1) text(str(i), size = 4);
+            }
+            translate([1.5, dep / 2 - 2, h - 0.6]) linear_extrude(1) text(f[0], size = 3.5);
         }
-        for (r = [0 : len(fit_rows) - 1]) translate([2, 12 + r * row - 2, t - 0.6]) linear_extrude(1) text(fit_rows[r][0], size = 4);
-        for (i = [0 : 3]) translate([x0 + i * pitch - 1.5, t / 2 - 3, t - 0.6]) linear_extrude(1) text(str(i), size = 4); // under row 1
-        // 608 seats 22.0-22.3, each with the yaw_pass lip under it
-        for (i = [0 : 3]) {
-            translate([x0 + i * p608, seat608_y + 13, t - yaw_w]) cylinder(d = 22.0 + i * 0.1, h = yaw_w + 1);
-            translate([x0 + i * p608, seat608_y + 13, -1]) cylinder(d = yaw_pass, h = t);
+    }
+    // 608 seats 22.0, 22.1, 22.2, standing, each with the yaw_pass lip under it
+    translate([0, fit_y(len(fit_rows)), 0]) difference() {
+        cube([3 * 26 + 4, 30, yaw_w + 2]);
+        for (i = [0 : 2]) {
+            translate([15 + i * 26, 15, 2]) cylinder(d = 22.0 + i * 0.1, h = yaw_w + 1);
+            translate([15 + i * 26, 15, -1]) cylinder(d = yaw_pass, h = 10);
+            translate([15 + i * 26 - 1.5, 1, yaw_w + 1.4]) linear_extrude(1) text(str(i), size = 3.5);
         }
-        translate([2, seat608_y + 11, t - 0.6]) linear_extrude(1) text("608", size = 4);
     }
 }
 
@@ -360,14 +410,16 @@ module print_all() {
     translate([340, 230, -(post_top - post_h - base_t)]) { base(); translate([-25, -30, post_top - post_h - base_t]) label("base (foot)"); }
     for (i = [0 : 3]) translate([540 + i * 55, 250, 0]) { spacer(5); if (i == 0) translate([-22, -40, 0]) label("spacer_5 x4"); }
     for (i = [0 : 2]) translate([770 + i * 55, 250, 0]) { spacer(2); if (i == 0) translate([-22, -40, 0]) label("spacer_2 x3"); }
+    for (i = [0 : 1]) translate([935 + i * 55, 250, 0]) { spacer(1); if (i == 0) translate([-22, -40, 0]) label("spacer_1 x2"); }
+    translate([470, 200, 0]) { yaw_cap(); translate([-20, -26, 0]) label("yaw_cap"); }
     // splices, small parts, the tests
     for (i = [0 : 7]) translate([20 + i * 22, 330, 0]) translate([-(outer_r_in + outer_r_out) / 2, 30, 0]) splice(outer_r_in, outer_r_out);
     translate([20, 330, 0]) translate([0, -32, 0]) label("outer_splice x8");
     for (i = [0 : 7]) translate([210 + i * 22, 330, 0]) translate([-(mid_r_in + mid_r_out) / 2, 30, 0]) splice(mid_r_in, mid_r_out);
     translate([210, 330, 0]) translate([0, -32, 0]) label("mid_splice x8");
-    for (i = [0 : 1]) translate([400 + i * 12, 320, 0]) collar(collar_roll_len);
-    for (i = [0 : 1]) translate([430 + i * 12, 320, 0]) collar(collar_pitch_len);
-    translate([400, 320, 0]) label("collars");
+    for (i = [0 : 5]) translate([400 + i * 10, 320, 0]) collar(collar_roll_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj);
+    for (i = [0 : 5]) translate([400 + i * 10, 335, 0]) collar(collar_pitch_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj);
+    translate([400, 320, 0]) label("collars x12");
     for (i = [0 : 5]) translate([470 + i * 11, 320, 0]) shim();
     translate([470, 320, 0]) label("shim x6");
     for (i = [0 : 1]) translate([550 + i * 20, 320, 0]) yaw_spacer();
@@ -408,8 +460,18 @@ if (part == "print_all") {
     splice(mid_r_in, mid_r_out);                // print 8
 } else if (part == "collar_roll") {
     collar(collar_roll_len);                    // print 2, step up
+} else if (part == "collar_roll_short") {
+    collar(collar_roll_len - collar_adj);       // print 2
+} else if (part == "collar_roll_long") {
+    collar(collar_roll_len + collar_adj);       // print 2
 } else if (part == "collar_pitch") {
     collar(collar_pitch_len);                   // print 2, step up
+} else if (part == "collar_pitch_short") {
+    collar(collar_pitch_len - collar_adj);      // print 2
+} else if (part == "collar_pitch_long") {
+    collar(collar_pitch_len + collar_adj);      // print 2
+} else if (part == "yaw_cap") {
+    yaw_cap();                                  // print 1
 } else if (part == "shim") {
     shim();                                     // print 4
 } else if (part == "yaw_spacer") {
@@ -418,6 +480,8 @@ if (part == "print_all") {
     spacer(5);                                  // print 4
 } else if (part == "spacer_2") {
     spacer(2);                                  // print 3
+} else if (part == "spacer_1") {
+    spacer(1);                                  // print 2: with these, any height 0-28 mm
 } else if (part == "fit_test") {
     fit_test();
 } else if (part == "pivot_test") {
