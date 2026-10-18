@@ -31,14 +31,15 @@ outer_r_out  = outer_r_in + ring_w;        // 154
 holder_r     = mid_r_in - gap;             // holder end faces
 
 // ---- hardware ---------------------------------------------------------------------------
-// Pivots: 623ZZ (3 x 10 x 4) pressed into the outer member, M3 bolt through the inner race
-// and a collar into a nut on the inner member. Yaw: 608ZZ (8 x 22 x 7) in the base, M8.
+// Pivots: 623 (3 x 10 x 4) pressed into the outer member, M3 bolt and a washer on the inner
+// race, a collar, a nut on the inner member. Yaw: 608ZZ (8 x 22 x 7) in the foot, M8.
+// All of it is sold at epicentrk.ua - the list is in README.md.
 brg_d        = 10.1;  brg_w = 4;      // 623ZZ seat, a press fit on most printers
 brg_pass     = 8;                     // hole past the seat: clears the collar, holds the outer race
 m3           = 3.3;   m3_nut = 5.7;   m3_nut_h = 3;
 collar_d     = 5.5;                   // touches the inner race only
 yaw_d        = 22.1;  yaw_w = 7;      // 608ZZ seat
-yaw_pass     = 16;                    // under the 608: holds the outer race, clears the M8 head
+yaw_pass     = 17;                    // under the 608: holds the outer race, clears an M8 washer (16)
 m8           = 8.4;   m8_nut = 13.2;  m8_nut_h = 6.5;
 tie          = 4;                     // zip-tie holes for locking an axis
 
