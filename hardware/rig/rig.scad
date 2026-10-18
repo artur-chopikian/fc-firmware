@@ -167,17 +167,19 @@ module splice(r_in, r_out) {
 // the axis stays inboard of y = 107; the end blocks reach out alone, and their nuts drop
 // in from the top through a slot.
 module holder() {
-    plate = [50, 80, 5];   // narrow in X, so the holder fits a 220 mm bed diagonally
+    plate = [50, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the top
+                           // (the frame sits flat) and the bottom (on the print bed) are flush
     end_r0 = holder_r - ring_w;
     blk_y0 = holder_r - 29;
-    arm_z = -drop - plate[2];
+    arm_z = -drop - plate[2];   // plate bottom
+    rib_z = arm_z;
     difference() {
         union() {
             translate([-plate[0] / 2, -plate[1] / 2, arm_z]) cube(plate);
             for (m = [0, 1]) mirror([0, m, 0]) {
-                translate([-6, 0, arm_z]) cube([12, blk_y0 + 12, 8]);                        // arm
-                translate([-20, blk_y0, arm_z]) cube([40, 12, 8]);                           // crossbar
-                for (x = [10, -18]) translate([x, blk_y0, arm_z]) cube([8, 12, -arm_z - boss_t / 2]); // risers
+                translate([-6, 0, rib_z]) cube([12, blk_y0 + 12, 8]);                        // arm
+                translate([-20, blk_y0, rib_z]) cube([40, 12, 8]);                           // crossbar
+                for (x = [10, -18]) translate([x, blk_y0, rib_z]) cube([8, 12, -rib_z - boss_t / 2]); // risers
                 translate([-20, blk_y0, -boss_t / 2]) cube([40, holder_r - blk_y0, boss_t]); // end block
             }
         }
@@ -186,7 +188,7 @@ module holder() {
             translate([-m3_nut / 2, end_r0 - m3_nut_h, -m3_nut / 2 - 0.5]) cube([m3_nut, m3_nut_h, 20]); // nut slot
             for (x = [-14, 14]) translate([x, end_r0 + ring_w / 2, -50]) cylinder(d = tie, h = 100);
         }
-        for (y = [-24, 24]) translate([-13, y - 1.5, -50]) cube([26, 3, 100]);           // strap slots
+        for (y = [-24, 24]) translate([-13.5, y - 2, -50]) cube([27, 4, 100]);           // 25 mm Velcro slots
     }
 }
 

@@ -35,7 +35,7 @@ PETG preferred, 4 perimeters, 30–40 % infill, rings flat on the bed, 0.4 mm no
 | `outer_ring_bottom` — yaw block | 1 | 224 × 63 × 30 |
 | `mid_ring_pin` — roll screw and nut | 2 | 196 × 49 × 16 |
 | `mid_ring_bearing` — pitch bearing seat | 2 | 196 × 49 × 16 |
-| `holder` | 1 | 247 × 50 × 33 |
+| `holder` | 1 | 247 × 50 × 36 |
 | `base` — the foot: yaw post on a strip for a clamp | 1 | 140 × 60 × 33 |
 | `outer_splice` | 8 | 66 × 15 × 4 |
 | `mid_splice` | 8 | 58 × 15 × 4 |
