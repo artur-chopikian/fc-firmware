@@ -11,6 +11,7 @@
 part = "assembly"; // assembly | outer_ring_pivot | outer_ring_top | outer_ring_bottom
                    // | mid_ring_pin | mid_ring_bearing | holder | base | outer_splice
                    // | mid_splice | collar_roll | collar_pitch | shim | yaw_spacer | fit_test
+                   // | pivot_test
 
 // ---- the drone --------------------------------------------------------------------------
 prop_reach   = 149 / 2 + 76 / 2;  // centre to prop tip: half the wheelbase + a 3" prop radius
@@ -242,23 +243,53 @@ module yaw_spacer() {
     }
 }
 
-// Print first: seats, holes and traps in steps, to set brg_d, yaw_d, m3, m3_nut, m8_nut for
-// the printer at hand. Columns 0-3 step by 0.1 mm from the smallest; see README.md.
+// Print first: every press fit and clearance in 0.1 mm steps, to set brg_d, yaw_d, m3,
+// m3_nut, m8, m8_nut for the printer at hand. Rows are labelled, columns 0-3 go up by 0.1.
+fit_rows = [  // label, kind, first size, depth
+    ["623", "seat", 9.9,  brg_w],      // 623 seat, with the brg_pass lip under it
+    ["M3",  "hole", 3.2,  0],
+    ["N3",  "hex",  5.6,  m3_nut_h],   // M3 nut trap, across flats
+    ["M8",  "hole", 8.3,  0],
+    ["N8",  "hex",  13.1, m8_nut_h],   // M8 nut trap, across flats
+];
 module fit_test() {
+    t = 8; pitch = 19; row = 20; x0 = 22; p608 = 26; seat608_y = len(fit_rows) * row + 8;
+    w = x0 + 3 * p608 + 16;
     difference() {
-        cube([118, 64, 8]);
-        for (i = [0 : 3]) {
-            x = 10 + i * 16;
-            translate([x, 12, 8 - brg_w]) cylinder(d = 9.9 + i * 0.1, h = brg_w + 1);     // 623: 9.9-10.2
-            translate([x, 12, -1]) cylinder(d = brg_pass, h = 10);
-            translate([x, 31, 8 - m3_nut_h]) rotate([0, 0, 30]) hex(5.6 + i * 0.1, m3_nut_h + 1); // 5.6-5.9
-            translate([x, 31, -1]) cylinder(d = 3.2 + i * 0.1, h = 10);                     // 3.2-3.5
-            translate([x, 52, 8 - m8_nut_h]) hex(13.1 + i * 0.1, m8_nut_h + 1);             // 13.1-13.4
-            translate([x, 52, -1]) cylinder(d = 8.3 + i * 0.1, h = 10);                     // 8.3-8.6
-            translate([x - 1.5, 1.5, 7.4]) linear_extrude(1) text(str(i), size = 4);
+        cube([w, seat608_y + 30, t]);
+        for (r = [0 : len(fit_rows) - 1], i = [0 : 3]) {
+            f = fit_rows[r]; x = x0 + i * pitch; y = 12 + r * row; d = f[2] + i * 0.1;
+            if (f[1] == "seat") { translate([x, y, t - f[3]]) cylinder(d = d, h = f[3] + 1); translate([x, y, -1]) cylinder(d = brg_pass, h = t); }
+            if (f[1] == "hole") translate([x, y, -1]) cylinder(d = d, h = t + 2);
+            if (f[1] == "hex")  { translate([x, y, t - f[3]]) rotate([0, 0, 30]) hex(d, f[3] + 1); translate([x, y, -1]) cylinder(d = f[2] < 10 ? 3.4 : 8.6, h = t); }
         }
-        for (i = [0 : 1]) translate([100, 16 + i * 30, 8 - yaw_w]) cylinder(d = 22.0 + i * 0.2, h = yaw_w + 1); // 608: 22.0, 22.2
-        for (i = [0 : 1]) translate([100, 16 + i * 30, -1]) cylinder(d = yaw_pass, h = 10);
+        for (r = [0 : len(fit_rows) - 1]) translate([2, 12 + r * row - 2, t - 0.6]) linear_extrude(1) text(fit_rows[r][0], size = 4);
+        for (i = [0 : 3]) translate([x0 + i * pitch - 1.5, t / 2 - 3, t - 0.6]) linear_extrude(1) text(str(i), size = 4); // under row 1
+        // 608 seats 22.0-22.3, each with the yaw_pass lip under it
+        for (i = [0 : 3]) {
+            translate([x0 + i * p608, seat608_y + 13, t - yaw_w]) cylinder(d = 22.0 + i * 0.1, h = yaw_w + 1);
+            translate([x0 + i * p608, seat608_y + 13, -1]) cylinder(d = yaw_pass, h = t);
+        }
+        translate([2, seat608_y + 11, t - 0.6]) linear_extrude(1) text("608", size = 4);
+    }
+}
+
+// One real pivot to assemble before printing the rings: an outer block with the 623 seat,
+// an inner block with the nut trap, pivot_gap apart. Stack: M3 x 35 (or shorter), shim,
+// bearing, collar_pitch, inner block, nut. Tight, it should spin freely without play.
+module pivot_test() {
+    blk = [ring_w, boss_l, boss_t];      // radial x tangential x axial, as on the rings
+    // outer member: seat open at its outer face (x = 2 * ring_w + pivot_gap)
+    difference() {
+        translate([ring_w + pivot_gap, 0, 0]) cube(blk);
+        translate([ring_w + pivot_gap - 1, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = brg_pass, h = ring_w + 2);
+        translate([2 * ring_w + pivot_gap - brg_w, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = brg_d, h = brg_w + 1);
+    }
+    // inner member: the nut trap on its inner face (x = 0)
+    difference() {
+        cube(blk);
+        translate([-1, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = m3, h = ring_w + 2);
+        translate([-0.01, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) rotate([0, 0, 30]) hex(m3_nut, m3_nut_h);
     }
 }
 
@@ -318,4 +349,6 @@ if (part == "assembly") {
     yaw_spacer();                               // print 2
 } else if (part == "fit_test") {
     fit_test();
+} else if (part == "pivot_test") {
+    pivot_test();                               // as drawn: holes horizontal, as on the rings
 }

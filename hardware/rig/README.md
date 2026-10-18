@@ -12,11 +12,17 @@ Mid ring 254 mm inside, outer ring 318 mm outside, ~360 mm tall on its foot. Wha
 
 ## Print
 
-**First print `fit_test`** (118 × 64 × 8 mm, ~15 min). Every printer prints holes a little differently, so the press
-fits are set from it, not guessed: it has 623 seats at 9.9 / 10.0 / 10.1 / 10.2 mm (columns 0–3), M3 holes 3.2–3.5,
-M3 nut traps 5.6–5.9 and M8 nut traps 13.1–13.4 across flats, M8 holes 8.3–8.6, and two 608 seats, 22.0 and 22.2.
-Pick the smallest seat a bearing presses into by hand without forcing, the smallest hole a screw passes freely, the
-smallest trap a nut drops into; set `brg_d`, `yaw_d`, `m3`, `m3_nut`, `m8_nut`, `m8` in `rig.scad` and `make rig`.
+**First print the two tests**, and fit the real hardware to them. Every printer prints holes a little differently,
+so the press fits are measured on this printer, not guessed.
+
+1. `fit_test` (116 × 138 × 8 mm): labelled rows, columns 0–3 going up by 0.1 mm —
+   `623` seats 9.9–10.2, `M3` holes 3.2–3.5, `N3` M3 nut traps 5.6–5.9 across flats, `M8` holes 8.3–8.6,
+   `N8` M8 nut traps 13.1–13.4, `608` seats 22.0–22.3. Pick the smallest seat a bearing presses into by thumb
+   without a hammer, the smallest hole a screw passes freely, the smallest trap a nut drops into. Set `brg_d`,
+   `m3`, `m3_nut`, `m8`, `m8_nut`, `yaw_d` in `rig.scad` and run `make rig`
+2. `pivot_test` (two blocks, 27 × 22 × 16 mm), printed after step 1 with the chosen sizes, with one `shim` and one
+   `collar_pitch`: assemble a real pivot — M3 × 35, shim (step to the bearing), 623 in the seat, collar (step to the
+   bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, all eight pivots will
 
 PETG preferred, 4 perimeters, 30–40 % infill, rings flat on the bed, 0.4 mm nozzle. The outer ring quarters are
 224 mm long: diagonally on a 220 mm bed, straight on 230 mm or more. The holder (247 × 50 mm) goes diagonally.
@@ -37,7 +43,8 @@ PETG preferred, 4 perimeters, 30–40 % infill, rings flat on the bed, 0.4 mm no
 | `collar_pitch`, step up | 2 | Ø6.5 × 11 |
 | `shim` — under each pivot screw head | 4 (+2 spare) | Ø7 × 2 |
 | `yaw_spacer` — either side of the 608 | 2 | Ø15 × 2.5 |
-| `fit_test` | 1 | 118 × 64 × 8 |
+| `fit_test` — first | 1 | 116 × 138 × 8 |
+| `pivot_test` — second, with a `shim` and a `collar_pitch` | 1 | 27 × 22 × 16 |
 
 Each ring is four quarters joined at 45° + k·90°, a splice plate on both faces of every joint.
 
