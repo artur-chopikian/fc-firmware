@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor telemetry clean restore-ardupilot test replay
+.PHONY: help build flash wait-dfu dfu monitor telemetry rig clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -21,6 +21,7 @@ help:
 	@echo "make telemetry          print only the telemetry lines, blackbox bytes dropped (quit: Ctrl-C)"
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
+	@echo "make rig                export the test gimbal's printable parts to hardware/rig/stl/"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -88,6 +89,17 @@ replay: $(HOST_BUILD)/replay_attitude
 # While armed the port also carries the binary blackbox, which `screen` shows as garbage
 telemetry:
 	@python3 tools/telemetry.py $(PORT)
+
+# The test gimbal: one STL per printable part, from the parametric hardware/rig/rig.scad
+RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
+             holder base outer_splice mid_splice collar
+
+rig:
+	@mkdir -p hardware/rig/stl
+	@for p in $(RIG_PARTS); do \
+	  echo "  $$p"; \
+	  openscad -q --export-format binstl -D "part=\"$$p\"" -o hardware/rig/stl/$$p.stl hardware/rig/rig.scad || exit 1; \
+	done
 
 clean:
 	rm -rf build
