@@ -98,7 +98,7 @@ static float setpoint[3]; // deg/s, from the sticks (step 2)
 static float throttle;    // 0..1, from the throttle stick (step 2)
 static float correction[3]; // from the PIDs (step 3), 0 on the ground (step 4)
 
-static char text[448];
+static char text[192];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
@@ -117,6 +117,7 @@ static volatile uint32_t crsf_count = 0; // bytes received so far
 static volatile uint32_t crsf_errors = 0;
 static volatile uint32_t crsf_last_err = 0; // HAL clears ErrorCode on restart, so keep a copy
 
+static uint32_t link_lost; // times the link dropped since boot
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 
 static uint8_t reset_by_watchdog;
@@ -313,7 +314,11 @@ int main(void)
                 attitude_update(&att, gyro_si, accel_si, dt);
             }
 
+            const uint8_t had_link = link_ok;
             link_ok = crsf_link_ok(now_ms);
+            if (had_link && !link_ok) {
+                link_lost++; // each one disarms; at 1 Hz a short gap is otherwise invisible
+            }
             // No arming before the gyro bias is known: `armed` stays 0 until then
             if (gyro_cal_count >= GYRO_CAL_SAMPLES) {
                 arming_update(now_ms);
@@ -351,12 +356,16 @@ int main(void)
                 }
             }
 
-            // TODO rate loop, step 5 (MOTOR OUTPUT - props off): replace the plain throttle below.
-            //   mixer_mix(throttle, roll, pitch, yaw, out), then each motor's us = 1000 + out[i] * 1000,
-            //   and motors_set(M1, M2, M3, M4) in that order. Keep motors_stop() when disarmed.
+            // Throttle and corrections through the mixer, 0..1 per motor, to 1000..2000 us
             if (arming_is_armed()) {
-                const uint16_t us = crsf_to_us(crsf_channel(2));
-                motors_set(us, us, us, us);
+                float out[4];
+                mixer_mix(throttle, correction[0], correction[1], correction[2], out);
+                motors_set(
+                    (uint16_t) (1000.0f + out[0] * 1000.0f),
+                    (uint16_t) (1000.0f + out[1] * 1000.0f),
+                    (uint16_t) (1000.0f + out[2] * 1000.0f),
+                    (uint16_t) (1000.0f + out[3] * 1000.0f)
+                );
             } else {
                 motors_stop();
             }
@@ -391,21 +400,23 @@ int main(void)
             last_ms += 1000;
             uint16_t mot_now[4];
             motors_get(mot_now);
+            static uint32_t frames_before;
+            const uint32_t frames = crsf_rc_frame_count();
+            const uint32_t fps = frames - frames_before; // the line is printed once a second
+            frames_before = frames;
+            // One line, short enough for a terminal: state, attitude, rate loop, motors, health.
+            // jit is the spread of the TIM6 period in us (cycles at 240 MHz).
             const int len = snprintf(text, sizeof text,
-                                     "ch0=%4u ch1=%4u ch2=%4u ch3=%4u ch4=%4u link=%u armed=%u m3=%u  "
-                                     "ticks=%lu overrun=%lu err=%lu min=%lu max=%lu wdg=%u drop=%lu seq=%lu  "
-                                     "roll=%+6.1f pitch=%+6.1f acc=%+6.2f %+6.2f %+6.2f bias=%+5.2f %+5.2f %+5.2f  "
-                                     "sp=%+4.0f %+4.0f %+4.0f thr=%.2f cor=%+.3f %+.3f %+.3f mot=%u %u %u %u\r\n",
-                                     crsf_channel(0), crsf_channel(1), crsf_channel(2), crsf_channel(3),
-                                     crsf_channel(4), link_ok, arming_is_armed(), crsf_to_us(crsf_channel(2)),
-                                     ticks, gyro_overrun, gyro_err, min_cyc, max_cyc, reset_by_watchdog,
-                                     usb_tx_dropped(), blackbox_seq(),
+                                     "arm=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
+                                     "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
+                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
+                                     arming_is_armed(), crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * 57.29578f, att.pitch * 57.29578f,
-                                     att.accel_f[0], att.accel_f[1], att.accel_f[2],
-                                     gyro_bias[0] / 16.4f, gyro_bias[1] / 16.4f, gyro_bias[2] / 16.4f,
-                                     setpoint[0], setpoint[1], setpoint[2], throttle,
+                                     setpoint[0], setpoint[1], setpoint[2],
                                      correction[0], correction[1], correction[2],
-                                     mot_now[0], mot_now[1], mot_now[2], mot_now[3]);
+                                     mot_now[0], mot_now[1], mot_now[2], mot_now[3],
+                                     gyro_overrun, gyro_err, usb_tx_dropped(),
+                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog);
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 

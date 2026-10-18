@@ -15,6 +15,8 @@ static volatile uint8_t crsf_type = 0;
 static volatile uint16_t crsf_channels[CRSF_CHANNEL_COUNT];
 static volatile uint32_t crsf_last_ms;
 static volatile uint8_t crsf_seen;
+static volatile uint32_t crsf_rc_frames; // RC channel frames only, for the frame rate
+static volatile uint32_t crsf_max_gap_ms; // longest wait between two of them, since last taken
 
 static uint8_t crsf_crc8(const uint8_t *data, uint8_t len) {
     uint8_t crc = 0;
@@ -82,6 +84,10 @@ void crsf_process_byte(uint8_t b, uint32_t now_ms) {
             for (uint8_t i = 0; i < CRSF_CHANNEL_COUNT; i++) {
                 crsf_channels[i] = channels[i];
             }
+            if (crsf_seen && now_ms - crsf_last_ms > crsf_max_gap_ms) {
+                crsf_max_gap_ms = now_ms - crsf_last_ms;
+            }
+            crsf_rc_frames++;
             crsf_last_ms = now_ms;
             crsf_seen = 1;
         }
@@ -99,7 +105,20 @@ uint16_t crsf_channel(uint8_t i) {
 }
 
 uint8_t crsf_link_ok(uint32_t now_ms) {
-    return crsf_seen && (now_ms - crsf_last_ms < CRSF_TIMEOUT_MS); // unsigned subtraction survives the tick wrapping
+    // Signed: the UART interrupt can stamp a frame one tick after the loop read now_ms,
+    // and unsigned that difference is 4 billion ms - a link "lost" for one cycle, which
+    // disarmed on the bench several times a minute. Signed, it is -1, and still wraps safely.
+    return crsf_seen && ((int32_t) (now_ms - crsf_last_ms) < (int32_t) CRSF_TIMEOUT_MS);
+}
+
+uint32_t crsf_rc_frame_count(void) {
+    return crsf_rc_frames;
+}
+
+uint32_t crsf_take_max_gap(void) {
+    uint32_t gap = crsf_max_gap_ms;
+    crsf_max_gap_ms = 0;
+    return gap;
 }
 
 uint16_t crsf_to_us(uint16_t v) {

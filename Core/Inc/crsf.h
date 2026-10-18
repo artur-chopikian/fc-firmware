@@ -14,4 +14,10 @@ uint8_t crsf_link_ok(uint32_t now_ms);
 
 uint16_t crsf_to_us(uint16_t v);
 
+// For measuring the link: RC frames received so far, and the longest gap between two
+// of them since the previous call (which resets it), in ms.
+uint32_t crsf_rc_frame_count(void);
+
+uint32_t crsf_take_max_gap(void);
+
 #endif
