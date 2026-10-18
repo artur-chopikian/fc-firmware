@@ -10,15 +10,17 @@
 
 part = "assembly"; // assembly | outer_ring_pivot | outer_ring_top | outer_ring_bottom
                    // | mid_ring_pin | mid_ring_bearing | holder | base | outer_splice
-                   // | mid_splice | collar_roll | collar_pitch | shim | yaw_spacer | fit_test
+                   // | mid_splice | collar_roll | collar_pitch | shim | yaw_spacer | spacer_5
+                   // | spacer_2 | fit_test
                    // | pivot_test
 
 // ---- the drone --------------------------------------------------------------------------
 prop_reach   = 230 / 2;           // centre to prop tip: the owner measured ~230 mm tip to tip
 balance_shift = 10;               // how far the drone may slide fore or aft to balance pitch
 drone_clear  = 8 + balance_shift; // prop tip to the mid ring, 8 mm left at the full shift
-drop         = 20;                // holder plate top below the pitch axis: the drone's CoM
-                                  // height above its frame bottom. Measure and set
+drop         = 35;                // holder plate top below the pitch axis: deeper than the
+                                  // drone's CoM can sit above its frame bottom; spacers under
+                                  // the frame bring the CoM up onto the axis
 
 // ---- hardware, from the standards and the bearing catalogue -----------------------------
 // 623 (3 x 10 x 4): inner ring 4.8 across, abutment 4.2-5.1 - wider than 5.1 touches the
@@ -163,13 +165,23 @@ module splice(r_in, r_out) {
 }
 
 // ---- holder -----------------------------------------------------------------------------
+holder_plate = [44, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the
+                              // top (the frame sits flat) and the bottom (the print bed) are flush
+module strap_slots() { for (y = [-24, 24]) translate([-13.5, y - 2, -50]) cube([27, 4, 100]); } // 25 mm Velcro
+
+// Under the frame, as many as it takes to put the CoM on the pitch axis.
+module spacer(t) {
+    difference() {
+        translate([-holder_plate[0] / 2, -holder_plate[1] / 2, 0]) cube([holder_plate[0], holder_plate[1], t]);
+        strap_slots();
+    }
+}
 // End blocks on the pitch axis; an arm under each drops to a plate the frame straps onto.
 // Near the ends the mid ring passes only ~28 mm from the pitch axis, so everything below
 // the axis stays inboard of blk_y0 + 12; the end blocks reach out alone, and their nuts
 // drop in from the top through a slot.
 module holder() {
-    plate = [44, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the top
-                           // (the frame sits flat) and the bottom (on the print bed) are flush
+    plate = holder_plate;
     end_r0 = holder_r - ring_w;
     blk_y0 = holder_r - 29;
     arm_z = -drop - plate[2];   // plate bottom
@@ -189,7 +201,7 @@ module holder() {
             translate([-m3_nut / 2, end_r0 - m3_nut_h, -m3_nut / 2 - 0.5]) cube([m3_nut, m3_nut_h, 20]); // nut slot
             for (x = [-14, 14]) translate([x, end_r0 + ring_w / 2, -50]) cylinder(d = tie, h = 100);
         }
-        for (y = [-24, 24]) translate([-13.5, y - 2, -50]) cube([27, 4, 100]);           // 25 mm Velcro slots
+        strap_slots();
     }
 }
 
@@ -322,6 +334,7 @@ module splices_at_joints(r_in, r_out) {
 module drone_ghost() {
     %for (a = [45, 135, 225, 315]) at(a, 149 / 2) translate([0, 0, 8]) cylinder(r = prop_reach - 149 / 2, h = 1); // prop discs
     %translate([-20, -20, -drop]) cube([40, 40, 20]);
+    %translate([-35, -20, -drop + 20]) cube([70, 40, 40]);   // battery, on top
 }
 
 if (part == "assembly") {
@@ -360,6 +373,10 @@ if (part == "assembly") {
     shim();                                     // print 4
 } else if (part == "yaw_spacer") {
     yaw_spacer();                               // print 2
+} else if (part == "spacer_5") {
+    spacer(5);                                  // print 4
+} else if (part == "spacer_2") {
+    spacer(2);                                  // print 3
 } else if (part == "fit_test") {
     fit_test();
 } else if (part == "pivot_test") {

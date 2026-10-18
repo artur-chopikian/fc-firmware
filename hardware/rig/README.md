@@ -36,7 +36,9 @@ the slicer will say exactly.
 | `outer_ring_bottom` — yaw block | 1 | 233 × 65 × 30 |
 | `mid_ring_pin` — roll screw and nut | 2 | 205 × 51 × 16 |
 | `mid_ring_bearing` — pitch bearing seat | 2 | 205 × 51 × 16 |
-| `holder` | 1 | 260 × 44 × 36 |
+| `holder` | 1 | 260 × 44 × 51 |
+| `spacer_5` — under the frame, to set the CoM height | 4 | 44 × 80 × 5 |
+| `spacer_2` | 3 | 44 × 80 × 2 |
 | `base` — the foot: yaw post on a strip for a clamp | 1 | 140 × 60 × 33 |
 | `outer_splice` | 8 | 69 × 15 × 4 |
 | `mid_splice` | 8 | 60 × 15 × 4 |
@@ -90,10 +92,14 @@ one is at hand.
   - pitch (mid ring ↔ holder): `collar_pitch`, 11 mm; the nut drops into the slot on top of the holder's end block
 - **Yaw, bottom up:** M8 × 30 head → `yaw_spacer` (flange down) → 608 inner race → `yaw_spacer` (flange up) → the
   outer ring's bottom block → the nut, dropped into the deep hex from inside the ring; it rests where the bolt ends
-- **Centre of mass on the axes.** `drop` (20 mm) is how far the holder plate sits below the pitch axis: it must equal
-  the drone's CoM height above its frame bottom, battery on. Balance it: a correct drone stays where it is put on
-  pitch and roll. Off, the gimbal tips on its own and I has to hold it up
-- **The drone on the holder: two Velcro straps** through the plate's slots, around the frame's centre. Slide the
+- **Centre of mass on the axes.** The holder plate sits 35 mm below the pitch axis (`drop`), deeper than the drone's
+  CoM will be above its frame bottom with the battery on top. Spacers (5 and 2 mm) go under the frame until the CoM
+  is on the axis. Find it by letting go of the drone tilted on pitch: tipping further over — CoM above the axis,
+  take a spacer out; swinging back like a pendulum — below, add one; staying where it was put — done. Then the
+  same fore and aft, by sliding the frame before the straps are pulled tight. A pendulum would level the drone by
+  itself and hide what the PID does; a top-heavy drone would fight it
+- **The drone on the holder: two Velcro straps** through the plate's and the spacers' slots, around the frame's
+  centre. Slide the
   frame fore and aft before the final pull to balance pitch. A thin rubber or anti-slip pad under the frame stops
   it creeping when the PID shakes it. Backup, not drawn yet: the frame's two side tabs line up with the holder's
   arms and could take M3 screws into posts with fore-aft slots — the owner measured ~36 mm between the tab holes,
