@@ -1,15 +1,16 @@
 // Three-axis test gimbal for the Angel30 (3", 149 mm wheelbase), after the CircuitDigest
 // mini-drone rig, redrawn larger and stiffer. Every size is a parameter below.
 //
-// Axes meet at the origin: yaw about Z (outer ring on the base), roll about X (mid ring in
+// Axes meet at the origin: yaw about Z (outer ring on the foot), roll about X (mid ring in
 // the outer ring), pitch about Y (drone holder in the mid ring). The drone's centre of mass
 // must sit at the origin, or the gimbal tips on its own.
 //
-// Export one part:  openscad -D 'part="mid_ring_segment"' -o out.stl rig.scad
+// Export one part:  openscad -D 'part="mid_ring_bearing"' -o out.stl rig.scad
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 part = "assembly"; // assembly | outer_ring_pivot | outer_ring_top | outer_ring_bottom
-                   // | mid_ring_pin | mid_ring_bearing | holder | base | outer_splice | mid_splice | collar
+                   // | mid_ring_pin | mid_ring_bearing | holder | base | outer_splice
+                   // | mid_splice | collar_roll | collar_pitch | shim | yaw_spacer | fit_test
 
 // ---- the drone --------------------------------------------------------------------------
 prop_reach   = 149 / 2 + 76 / 2;  // centre to prop tip: half the wheelbase + a 3" prop radius
@@ -17,45 +18,60 @@ drone_clear  = 14;                // prop tip to the mid ring
 drop         = 20;                // holder plate top below the pitch axis: the drone's CoM
                                   // height above its frame bottom. Measure and set
 
+// ---- hardware, from the standards and the bearing catalogue -----------------------------
+// 623 (3 x 10 x 4): inner ring 4.8 across, abutment 4.2-5.1 - wider than 5.1 touches the
+// seal, which is fixed to the outer ring. 608 (8 x 22 x 7): abutment 10-10.5.
+// DIN 7985 M3 head 6.0 x 2.4; DIN 934 nut M3 5.5 AF x 2.4, M8 13 AF x 6.5; DIN 912 M8 head
+// 13 x 8. The fit values below are a starting point: print fit_test and set them from it.
+brg_d        = 10.1;  brg_w = 4;      // 623 seat: a press fit
+brg_pass     = 8.0;                   // past the seat: holds the outer race, clears the collar
+inner_touch  = 4.8;                   // what may touch a 623 inner ring
+m3           = 3.4;                   // M3 clearance hole
+m3_nut       = 5.9;   m3_nut_h = 3;   // M3 nut trap, across flats
+m3_head_h    = 2.4;
+yaw_d        = 22.1;  yaw_w = 7;      // 608 seat
+yaw_pass     = 17;                    // under the 608: holds the outer race, passes the spacer
+yaw_touch    = 10.2;                  // what may touch the 608 inner ring
+m8           = 8.6;   m8_nut = 13.4;  m8_nut_h = 6.5;
+m8_len       = 30;
+tie          = 4;                     // zip-tie holes for locking an axis
+
+// Pivot stack, outside in: M3 head, shim, bearing inner race, collar, inner member, nut.
+shim_h       = 2.0;                   // 1.2 flange + 0.8 step
+collar_main  = 6.5;                   // the collar's body; steps to inner_touch at the bearing
+step_h       = 0.8;
+yaw_spacer_h = 2.5;                   // 1.5 flange + 1.0 step, one each side of the 608
+
 // ---- rings ------------------------------------------------------------------------------
 ring_w       = 12;   // radial width
 ring_t       = 12;   // axial thickness
-gap          = 3;    // between nested parts at a pivot
-segments     = 4;    // pieces per ring, joined at 45 deg + k * 90 deg (a quarter fits 220 mm);
-                     // the part list below assumes 4
+pivot_gap    = 3;    // between nested parts at a pivot
+ring_gap     = 8;    // mid ring to outer ring elsewhere: the pitch heads sweep through it
+segments     = 4;    // pieces per ring, joined at 45 deg + k * 90 deg; the part list assumes 4
 
 mid_r_in     = prop_reach + drone_clear;   // 127
 mid_r_out    = mid_r_in + ring_w;          // 139
-outer_r_in   = mid_r_out + gap;            // 142
-outer_r_out  = outer_r_in + ring_w;        // 154
-holder_r     = mid_r_in - gap;             // holder end faces
-
-// ---- hardware ---------------------------------------------------------------------------
-// Pivots: 623 (3 x 10 x 4) pressed into the outer member, M3 bolt and a washer on the inner
-// race, a collar, a nut on the inner member. Yaw: 608ZZ (8 x 22 x 7) in the foot, M8.
-// All of it is sold at epicentrk.ua - the list is in README.md.
-brg_d        = 10.1;  brg_w = 4;      // 623ZZ seat, a press fit on most printers
-brg_pass     = 8;                     // hole past the seat: clears the collar, holds the outer race
-m3           = 3.3;   m3_nut = 5.7;   m3_nut_h = 3;
-collar_d     = 5.5;                   // touches the inner race only
-yaw_d        = 22.1;  yaw_w = 7;      // 608ZZ seat
-yaw_pass     = 17;                    // under the 608: holds the outer race, clears an M8 washer (16)
-m8           = 8.4;   m8_nut = 13.2;  m8_nut_h = 6.5;
-tie          = 4;                     // zip-tie holes for locking an axis
+outer_r_in   = mid_r_out + ring_gap;       // 147
+outer_r_out  = outer_r_in + ring_w;        // 159
+holder_r     = mid_r_in - pivot_gap;       // holder end faces, 124
 
 boss_l       = 22;    // boss length along the ring
 boss_t       = 16;    // boss thickness across the ring
 splice_deg   = 24;    // splice plate span, centred on a joint
 splice_t     = 4;
 
-// ---- base -------------------------------------------------------------------------------
+// ---- foot -------------------------------------------------------------------------------
 yaw_block_h  = 8;                                  // below the outer ring
 yaw_top      = -(outer_r_out + yaw_block_h);       // block bottom
-post_top     = yaw_top - 1.6 - 0.4;                // an M8 washer as the yaw collar, + clearance
+post_top     = yaw_top - yaw_spacer_h;             // 608 top face; the spacer fills the gap
 base_t       = 8;
-post_h       = yaw_w + 3 + 15;                     // seat, lip, room for the M8 head
+post_h       = yaw_w + 3 + 15;                     // seat, lip, room for the spacer and head
 foot         = [140, 60];                          // clamped to a table edge, or screwed down
 foot_x0      = -25;                                // the post sits at x = 0, the foot runs to +x
+
+// M8 from below: head, spacer, 608, spacer, block, nut. The nut sits where the bolt ends.
+m8_end_r     = -(post_top - yaw_w - yaw_spacer_h) - m8_len;   // radius of the bolt tip
+assert(m8_end_r >= outer_r_in, "the M8 would poke out of the yaw block into the ring");
 
 $fn = 64;
 
@@ -92,23 +108,26 @@ module tie_cut(a, r_mid) {
     for (s = [-1, 1]) at(a, r_mid) translate([0, s * (boss_l / 2 + 5), -50]) cylinder(d = tie, h = 100);
 }
 
+function splice_offsets() = [-splice_deg / 2 + 4, -4, 4, splice_deg / 2 - 4];
+
 module splice_holes(r_in, r_out, a) {
-    for (d = [-splice_deg / 2 + 4, -4, 4, splice_deg / 2 - 4])
-        at(a + d, (r_in + r_out) / 2) translate([0, 0, -50]) cylinder(d = m3, h = 100);
+    for (d = splice_offsets()) at(a + d, (r_in + r_out) / 2) translate([0, 0, -50]) cylinder(d = m3, h = 100);
 }
 
 function joints() = [for (k = [0 : segments - 1]) 45 + k * 360 / segments];
 
 // ---- rings ------------------------------------------------------------------------------
-// bearing_at / pin_at: boss angles; extra(): more solid; extra_cut(): more holes.
-module ring(r_in, r_out, a0, a1, bearing_at, pin_at) {
+// bearing_at / pin_at: boss angles. boss_in: how far the bearing bosses reach inside r_in,
+// so a pivot keeps pivot_gap where the rings are ring_gap apart.
+module ring(r_in, r_out, a0, a1, bearing_at, pin_at, boss_in = 0) {
     difference() {
         union() {
             arc(r_in, r_out, ring_t, a0, a1);
-            for (a = concat(bearing_at, pin_at)) if (a >= a0 && a <= a1) boss_block(a, r_in, r_out);
+            for (a = bearing_at) if (a >= a0 && a <= a1) boss_block(a, r_in - boss_in, r_out);
+            for (a = pin_at) if (a >= a0 && a <= a1) boss_block(a, r_in, r_out);
             children(0);
         }
-        for (a = bearing_at) bearing_cut(a, r_in, r_out);
+        for (a = bearing_at) bearing_cut(a, r_in - boss_in, r_out);
         for (a = pin_at) pin_cut(a, r_in, r_out);
         for (a = concat(bearing_at, pin_at)) tie_cut(a, (r_in + r_out) / 2);
         for (j = joints()) splice_holes(r_in, r_out, j);
@@ -121,13 +140,14 @@ module mid_ring(a0 = 0, a1 = 360) { ring(mid_r_in, mid_r_out, a0, a1, [90, 270],
 // Outer ring, drawn in XY and stood up in XZ: bearings at 0/180 (roll), the yaw block at 270.
 module outer_ring(a0 = 0, a1 = 360) {
     difference() {
-        ring(outer_r_in, outer_r_out, a0, a1, [0, 180], []) {
+        ring(outer_r_in, outer_r_out, a0, a1, [0, 180], [], ring_gap - pivot_gap) {
             if (a0 <= 270 && a1 >= 270)
                 at(270, outer_r_in) translate([0, -15, -15]) cube([outer_r_out - outer_r_in + yaw_block_h, 30, 30]);
         }
         if (a0 <= 270 && a1 >= 270) {
             at(270, outer_r_in - 1) rotate([0, 90, 0]) cylinder(d = m8, h = 40);
-            at(270, outer_r_in - 0.01) rotate([0, 90, 0]) hex(m8_nut, m8_nut_h);
+            // the nut drops in from inside the ring and rests where the bolt ends
+            at(270, outer_r_in - 0.01) rotate([0, 90, 0]) hex(m8_nut, m8_end_r + m8_nut_h + 0.2 - outer_r_in);
             for (s = [-1, 1]) at(270, outer_r_out) translate([2, s * 10, -50]) cylinder(d = tie, h = 100); // yaw lock
         }
     }
@@ -169,8 +189,8 @@ module holder() {
     }
 }
 
-// ---- base -------------------------------------------------------------------------------
-// The foot: the 608 post on a strip that a clamp holds to the table edge, so no plate.
+// ---- foot -------------------------------------------------------------------------------
+// The 608 post on a strip that a clamp holds to the table edge, so no plate.
 module base() {
     z0 = post_top - post_h - base_t;
     difference() {
@@ -184,14 +204,79 @@ module base() {
             }
         }
         translate([0, 0, post_top - yaw_w]) cylinder(d = yaw_d, h = yaw_w + 1);    // 608 seat
-        translate([0, 0, z0 - 1]) cylinder(d = yaw_pass, h = post_h + base_t);     // to the M8 head
+        translate([0, 0, z0 - 1]) cylinder(d = yaw_pass, h = post_h + base_t);     // spacer and head
         for (s = [-1, 1]) translate([s * 20, 10, post_top - 10]) cylinder(d = tie, h = 20); // yaw lock
         for (x = [-15, foot_x0 + foot[0] - 10], y = [-20, 20])                     // screws, if not clamped
             translate([x, y, z0 - 1]) cylinder(d = 4.5, h = base_t + 2);
     }
 }
 
-module collar() { difference() { cylinder(d = collar_d, h = gap + ring_w - brg_w); translate([0, 0, -1]) cylinder(d = m3, h = 50); } }
+// ---- small parts ------------------------------------------------------------------------
+// Collar: from the inner member to the bearing's inner race, stepped down to inner_touch
+// for the last step_h so it never reaches the seal.
+module collar(len) {
+    difference() {
+        union() {
+            cylinder(d = collar_main, h = len - step_h);
+            cylinder(d = inner_touch, h = len);
+        }
+        translate([0, 0, -1]) cylinder(d = m3, h = len + 2);
+    }
+}
+collar_roll_len  = ring_gap + ring_w - brg_w;   // mid ring face to the roll bearing: 16
+collar_pitch_len = pivot_gap + ring_w - brg_w;  // holder end to the pitch bearing: 11
+
+// Shim under the M3 head: a flange for the head, a step that touches the inner race only.
+module shim() {
+    difference() {
+        union() { cylinder(d = 7, h = shim_h - step_h); cylinder(d = inner_touch, h = shim_h); }
+        translate([0, 0, -1]) cylinder(d = m3, h = shim_h + 2);
+    }
+}
+
+// One each side of the 608: the flange on the head or the block, the step on the inner race.
+module yaw_spacer() {
+    difference() {
+        union() { cylinder(d = 15, h = 1.5); cylinder(d = yaw_touch, h = yaw_spacer_h); }
+        translate([0, 0, -1]) cylinder(d = m8, h = yaw_spacer_h + 2);
+    }
+}
+
+// Print first: seats, holes and traps in steps, to set brg_d, yaw_d, m3, m3_nut, m8_nut for
+// the printer at hand. Columns 0-3 step by 0.1 mm from the smallest; see README.md.
+module fit_test() {
+    difference() {
+        cube([118, 64, 8]);
+        for (i = [0 : 3]) {
+            x = 10 + i * 16;
+            translate([x, 12, 8 - brg_w]) cylinder(d = 9.9 + i * 0.1, h = brg_w + 1);     // 623: 9.9-10.2
+            translate([x, 12, -1]) cylinder(d = brg_pass, h = 10);
+            translate([x, 31, 8 - m3_nut_h]) rotate([0, 0, 30]) hex(5.6 + i * 0.1, m3_nut_h + 1); // 5.6-5.9
+            translate([x, 31, -1]) cylinder(d = 3.2 + i * 0.1, h = 10);                     // 3.2-3.5
+            translate([x, 52, 8 - m8_nut_h]) hex(13.1 + i * 0.1, m8_nut_h + 1);             // 13.1-13.4
+            translate([x, 52, -1]) cylinder(d = 8.3 + i * 0.1, h = 10);                     // 8.3-8.6
+            translate([x - 1.5, 1.5, 7.4]) linear_extrude(1) text(str(i), size = 4);
+        }
+        for (i = [0 : 1]) translate([100, 16 + i * 30, 8 - yaw_w]) cylinder(d = 22.0 + i * 0.2, h = yaw_w + 1); // 608: 22.0, 22.2
+        for (i = [0 : 1]) translate([100, 16 + i * 30, -1]) cylinder(d = yaw_pass, h = 10);
+    }
+}
+
+// ---- hardware, for the collision check and the picture ----------------------------------
+// Bolt heads with their shims, nuts with the bolt tips past them: everything that moves.
+module splice_hw(r_in, r_out) {
+    for (j = joints(), d = splice_offsets(), s = [-1, 1])
+        at(j + d, (r_in + r_out) / 2) translate([0, 0, s > 0 ? ring_t / 2 + splice_t : -ring_t / 2 - splice_t - 5])
+            cylinder(d = 6.5, h = 5);
+}
+module mid_hw() {
+    for (a = [90, 270]) at(a, mid_r_out) rotate([0, 90, 0]) cylinder(d = 7, h = shim_h + m3_head_h);  // pitch heads
+    splice_hw(mid_r_in, mid_r_out);
+}
+module outer_hw() {
+    for (a = [0, 180]) at(a, outer_r_out) rotate([0, 90, 0]) cylinder(d = 7, h = shim_h + m3_head_h); // roll heads
+    splice_hw(outer_r_in, outer_r_out);
+}
 
 // ---- parts and assembly -----------------------------------------------------------------
 module drone_ghost() {
@@ -201,8 +286,8 @@ module drone_ghost() {
 
 if (part == "assembly") {
     color("SteelBlue") base();
-    color("Orange") rotate([90, 0, 0]) outer_ring();
-    color("Gold") mid_ring();
+    color("Orange") rotate([90, 0, 0]) { outer_ring(); outer_hw(); }
+    color("Gold") { mid_ring(); mid_hw(); }
     color("Tomato") holder();
     drone_ghost();
 } else if (part == "outer_ring_pivot") {
@@ -223,6 +308,14 @@ if (part == "assembly") {
     splice(outer_r_in, outer_r_out);            // print 8: both faces of 4 joints
 } else if (part == "mid_splice") {
     splice(mid_r_in, mid_r_out);                // print 8
-} else if (part == "collar") {
-    collar();
+} else if (part == "collar_roll") {
+    collar(collar_roll_len);                    // print 2, step up
+} else if (part == "collar_pitch") {
+    collar(collar_pitch_len);                   // print 2, step up
+} else if (part == "shim") {
+    shim();                                     // print 4
+} else if (part == "yaw_spacer") {
+    yaw_spacer();                               // print 2
+} else if (part == "fit_test") {
+    fit_test();
 }
