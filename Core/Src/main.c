@@ -326,16 +326,30 @@ int main(void)
             setpoint[2] = stick(3) * RATE_Y_MAX;
             throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
 
-            // TODO rate loop, step 3: the three PIDs, every cycle.
-            //   Measurement: the low-passed gyro minus its bias, in deg/s:
-            //   (gx_f - gyro_bias[0]) / 16.4f, and gy_f / gz_f with [1] / [2]. dt is the same dt
-            //   as the attitude filter. Each pid_update() returns that axis's correction:
-            //   write them into correction[0..2].
+            // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
+            if (!link_ok) {
+                for (int i = 0; i < 3; i++) {
+                    setpoint[i] = 0.0f;
+                }
+                throttle = 0.0f;
+            }
 
-            // TODO rate loop, step 4 (safety): no corrections on the ground.
-            //   If not armed, or throttle below a small value (0.05): pid_reset() all three and
-            //   use 0 for the corrections. Otherwise I winds up while the aircraft sits on the
-            //   ground, and the motors would answer the gyro at zero throttle.
+            // Rate PIDs on the low-passed gyro, bias removed, in deg/s. They run every cycle
+            // so prev_measurement stays current and D sees no jump at arming.
+            correction[0] = pid_update(&pid_roll, setpoint[0], (gx_f - gyro_bias[0]) / 16.4f, dt);
+            correction[1] = pid_update(&pid_pitch, setpoint[1], (gy_f - gyro_bias[1]) / 16.4f, dt);
+            correction[2] = pid_update(&pid_yaw, setpoint[2], (gz_f - gyro_bias[2]) / 16.4f, dt);
+
+            // On the ground nothing accumulates and the motors do not answer the gyro:
+            // otherwise I winds up while the aircraft is handled and jolts at take-off.
+            if (!arming_is_armed() || throttle < 0.05f) {
+                pid_reset(&pid_roll);
+                pid_reset(&pid_pitch);
+                pid_reset(&pid_yaw);
+                for (int i = 0; i < 3; i++) {
+                    correction[i] = 0.0f;
+                }
+            }
 
             // TODO rate loop, step 5 (MOTOR OUTPUT - props off): replace the plain throttle below.
             //   mixer_mix(throttle, roll, pitch, yaw, out), then each motor's us = 1000 + out[i] * 1000,
