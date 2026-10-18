@@ -2,13 +2,13 @@
 
 A three-axis bench gimbal for the Angel30 (3", 149 mm wheelbase, ~362 g), after the
 [CircuitDigest mini-drone rig](https://circuitdigest.com/tutorial/how-to-build-testing-rigs-for-mini-drones),
-redrawn larger and stiffer. That rig's mid ring is ~218 mm across; this drone reaches 113 mm from its centre to a prop
-tip, so it needs a mid ring of at least 250 mm inside.
+redrawn larger and stiffer. That rig's mid ring is ~218 mm across; this drone measures ~230 mm prop tip to prop tip,
+and may be slid ±10 mm fore and aft to balance it, so the mid ring is 266 mm inside.
 
 `rig.scad` is parametric: every size is a variable at the top. Open it in OpenSCAD and press F5 to see the assembly;
 `make rig` exports one STL per part to `stl/`.
 
-Mid ring 254 mm inside, outer ring 318 mm outside, ~360 mm tall on its foot. What was checked is at the end.
+Mid ring 266 mm inside, outer ring 330 mm outside, ~370 mm tall on its foot. What was checked is at the end.
 
 ## Print
 
@@ -25,20 +25,21 @@ so the press fits are measured on this printer, not guessed.
    bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, all eight pivots will
 
 PETG preferred, 4 perimeters, 30–40 % infill, rings flat on the bed, 0.4 mm nozzle. The outer ring quarters are
-224 mm long: diagonally on a 220 mm bed, straight on 230 mm or more. The holder (247 × 50 mm) goes diagonally.
-~530 cm³ solid, roughly 400 g at those settings — the slicer will say exactly.
+233 mm long: diagonally on a 220 mm bed (they need ~211 mm of diagonal room), straight on 240 mm or more. The holder
+(260 × 44 mm) needs ~215 mm diagonally — tight on a 220 mm bed. ~620 cm³ solid, roughly 470 g at those settings —
+the slicer will say exactly.
 
 | Part | Count | Size, mm |
 |------|------:|---------|
-| `outer_ring_pivot` — roll bearing seat | 2 | 224 × 55 × 16 |
-| `outer_ring_top` | 1 | 224 × 55 × 12 |
-| `outer_ring_bottom` — yaw block | 1 | 224 × 63 × 30 |
-| `mid_ring_pin` — roll screw and nut | 2 | 196 × 49 × 16 |
-| `mid_ring_bearing` — pitch bearing seat | 2 | 196 × 49 × 16 |
-| `holder` | 1 | 247 × 50 × 36 |
+| `outer_ring_pivot` — roll bearing seat | 2 | 233 × 57 × 16 |
+| `outer_ring_top` | 1 | 233 × 57 × 12 |
+| `outer_ring_bottom` — yaw block | 1 | 233 × 65 × 30 |
+| `mid_ring_pin` — roll screw and nut | 2 | 205 × 51 × 16 |
+| `mid_ring_bearing` — pitch bearing seat | 2 | 205 × 51 × 16 |
+| `holder` | 1 | 260 × 44 × 36 |
 | `base` — the foot: yaw post on a strip for a clamp | 1 | 140 × 60 × 33 |
-| `outer_splice` | 8 | 66 × 15 × 4 |
-| `mid_splice` | 8 | 58 × 15 × 4 |
+| `outer_splice` | 8 | 69 × 15 × 4 |
+| `mid_splice` | 8 | 60 × 15 × 4 |
 | `collar_roll`, step up | 2 | Ø6.5 × 16 |
 | `collar_pitch`, step up | 2 | Ø6.5 × 11 |
 | `shim` — under each pivot screw head | 4 (+2 spare) | Ø7 × 2 |
@@ -105,7 +106,10 @@ one is at hand.
 ## Checked in OpenSCAD
 
 - Collisions at 16 angles from 0 to 315° on each axis, with screw heads, shims, nuts and screw tips modelled: mid
-  ring against outer ring (roll), holder against mid ring (pitch), props against mid ring and holder, outer ring
-  against the foot (yaw)
+  ring against outer ring (roll), holder against mid ring (pitch), outer ring against the foot (yaw)
+- The drone against the mid ring and the holder at the same angles, with the measured 115 mm prop reach, the props
+  anywhere from 0 to 25 mm above the axis, and the drone slid −10, 0 and +10 mm fore and aft
 - Each pivot stack: nothing that turns touches the fixed member; the bearings sit in their seats
-- Not checked by any model: how this printer prints holes — that is what `fit_test` is for
+- Not checked by any model: how this printer prints holes — that is what `fit_test` is for; the bearings' inner
+  ring sizes on the actual CX / EXL parts; the drone's CoM height (`drop`) and the battery; the strength of the
+  printed rings under full thrust; whether the slicer wants supports

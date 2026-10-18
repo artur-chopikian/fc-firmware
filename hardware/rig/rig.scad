@@ -14,8 +14,9 @@ part = "assembly"; // assembly | outer_ring_pivot | outer_ring_top | outer_ring_
                    // | pivot_test
 
 // ---- the drone --------------------------------------------------------------------------
-prop_reach   = 149 / 2 + 76 / 2;  // centre to prop tip: half the wheelbase + a 3" prop radius
-drone_clear  = 14;                // prop tip to the mid ring
+prop_reach   = 230 / 2;           // centre to prop tip: the owner measured ~230 mm tip to tip
+balance_shift = 10;               // how far the drone may slide fore or aft to balance pitch
+drone_clear  = 8 + balance_shift; // prop tip to the mid ring, 8 mm left at the full shift
 drop         = 20;                // holder plate top below the pitch axis: the drone's CoM
                                   // height above its frame bottom. Measure and set
 
@@ -50,11 +51,11 @@ pivot_gap    = 3;    // between nested parts at a pivot
 ring_gap     = 8;    // mid ring to outer ring elsewhere: the pitch heads sweep through it
 segments     = 4;    // pieces per ring, joined at 45 deg + k * 90 deg; the part list assumes 4
 
-mid_r_in     = prop_reach + drone_clear;   // 127
-mid_r_out    = mid_r_in + ring_w;          // 139
-outer_r_in   = mid_r_out + ring_gap;       // 147
-outer_r_out  = outer_r_in + ring_w;        // 159
-holder_r     = mid_r_in - pivot_gap;       // holder end faces, 124
+mid_r_in     = prop_reach + drone_clear;   // 133
+mid_r_out    = mid_r_in + ring_w;          // 145
+outer_r_in   = mid_r_out + ring_gap;       // 153
+outer_r_out  = outer_r_in + ring_w;        // 165
+holder_r     = mid_r_in - pivot_gap;       // holder end faces, 130
 
 boss_l       = 22;    // boss length along the ring
 boss_t       = 16;    // boss thickness across the ring
@@ -163,11 +164,11 @@ module splice(r_in, r_out) {
 
 // ---- holder -----------------------------------------------------------------------------
 // End blocks on the pitch axis; an arm under each drops to a plate the frame straps onto.
-// Near the ends the mid ring passes only ~27 mm from the pitch axis, so everything below
-// the axis stays inboard of y = 107; the end blocks reach out alone, and their nuts drop
-// in from the top through a slot.
+// Near the ends the mid ring passes only ~28 mm from the pitch axis, so everything below
+// the axis stays inboard of blk_y0 + 12; the end blocks reach out alone, and their nuts
+// drop in from the top through a slot.
 module holder() {
-    plate = [50, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the top
+    plate = [44, 80, 8];   // narrow in X for a 220 mm bed; as thick as the arms, so both the top
                            // (the frame sits flat) and the bottom (on the print bed) are flush
     end_r0 = holder_r - ring_w;
     blk_y0 = holder_r - 29;
@@ -319,7 +320,7 @@ module splices_at_joints(r_in, r_out) {
 
 // ---- parts and assembly -----------------------------------------------------------------
 module drone_ghost() {
-    %for (a = [45, 135, 225, 315]) at(a, 149 / 2) translate([0, 0, 8]) cylinder(r = 38, h = 1); // prop discs
+    %for (a = [45, 135, 225, 315]) at(a, 149 / 2) translate([0, 0, 8]) cylinder(r = prop_reach - 149 / 2, h = 1); // prop discs
     %translate([-20, -20, -drop]) cube([40, 40, 20]);
 }
 
