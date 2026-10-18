@@ -90,6 +90,10 @@ static const float RATE_Y_MAX = 166.5f;     // deg/s at full stick, ACRO_Y_RATE
 static const float AP_TO_OURS = (3.14159265f / 180.0f) * 0.5f;
 static const float D_ALPHA_30HZ = 0.086f;   // ATC_RAT_RLL/PIT_FLTD = 30 Hz at 2 kHz
 static const float I_LIMIT = 0.25f;         // ATC_RAT_xxx_IMAX 0.5, on our scale
+// Armed motors never drop below this: a stopped motor restarts late and may desync.
+// Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
+// for both until they are split. 0.05 felt weak on the bench.
+static const float MOTOR_IDLE = 0.07f;
 
 static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop only
 
@@ -356,15 +360,15 @@ int main(void)
                 }
             }
 
-            // Throttle and corrections through the mixer, 0..1 per motor, to 1000..2000 us
+            // Throttle and corrections through the mixer, 0..1 per motor, onto idle..full
             if (arming_is_armed()) {
                 float out[4];
                 mixer_mix(throttle, correction[0], correction[1], correction[2], out);
                 motors_set(
-                    (uint16_t) (1000.0f + out[0] * 1000.0f),
-                    (uint16_t) (1000.0f + out[1] * 1000.0f),
-                    (uint16_t) (1000.0f + out[2] * 1000.0f),
-                    (uint16_t) (1000.0f + out[3] * 1000.0f)
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[0] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[1] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[2] * (1.0f - MOTOR_IDLE)) * 1000.0f),
+                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[3] * (1.0f - MOTOR_IDLE)) * 1000.0f)
                 );
             } else {
                 motors_stop();
