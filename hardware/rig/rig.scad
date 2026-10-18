@@ -8,11 +8,9 @@
 // Export one part:  openscad -D 'part="mid_ring_bearing"' -o out.stl rig.scad
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
-part = "assembly"; // assembly | outer_ring_pivot | outer_ring_top | outer_ring_bottom
-                   // | mid_ring_pin | mid_ring_bearing | holder | base | outer_splice
-                   // | mid_splice | collar_roll | collar_pitch | shim | yaw_spacer | spacer_5
-                   // | spacer_2 | fit_test
-                   // | pivot_test
+// Pick a view in Window > Customizer, or edit the line below.
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, outer_splice, mid_splice, collar_roll, collar_pitch, shim, yaw_spacer, spacer_5, spacer_2, fit_test, pivot_test]
+                   
 
 // ---- the drone --------------------------------------------------------------------------
 prop_reach   = 230 / 2;           // centre to prop tip: the owner measured ~230 mm tip to tip
@@ -337,7 +335,50 @@ module drone_ghost() {
     %translate([-35, -20, -drop + 20]) cube([70, 40, 40]);   // battery, on top
 }
 
-if (part == "assembly") {
+// Everything to print, as it lies on the bed, as many as are needed, labelled.
+module label(txt) { color("Black") translate([0, -14, 0]) linear_extrude(1) text(txt, size = 7); }
+
+// A ring segment turned so it arches up along +Y, its inner edge's ends at y = 0.
+module seg_flat(a0, a1, r_in) {
+    translate([0, -r_in * cos((a1 - a0) / 2), 0]) rotate([0, 0, 90 - (a0 + a1) / 2]) children();
+}
+
+module print_all() {
+    // outer ring: 2 pivot quarters, the top, the bottom
+    for (i = [0 : 1]) translate([125 + i * 250, 0, 0]) {
+        seg_flat(-45, 45, outer_r_in) outer_ring(-45, 45); label("outer_ring_pivot");
+    }
+    translate([625, 0, 0]) { seg_flat(45, 135, outer_r_in) outer_ring(45, 135); label("outer_ring_top"); }
+    translate([875, 0, 0]) { seg_flat(225, 315, outer_r_in) outer_ring(225, 315); label("outer_ring_bottom"); }
+    // mid ring: 2 roll-pin quarters, 2 pitch-bearing quarters
+    for (i = [0 : 3]) translate([110 + i * 230, 110, 0]) {
+        if (i < 2) { seg_flat(-45, 45, mid_r_in) mid_ring(-45, 45); label("mid_ring_pin"); }
+        else       { seg_flat(45, 135, mid_r_in) mid_ring(45, 135); label("mid_ring_bearing"); }
+    }
+    // holder (lying along X), the foot, the spacers
+    translate([140, 220, 43]) { rotate([0, 0, 90]) holder(); translate([-130, 0, -43]) label("holder"); }
+    translate([340, 230, -(post_top - post_h - base_t)]) { base(); translate([-25, -30, post_top - post_h - base_t]) label("base (foot)"); }
+    for (i = [0 : 3]) translate([540 + i * 55, 250, 0]) { spacer(5); if (i == 0) translate([-22, -40, 0]) label("spacer_5 x4"); }
+    for (i = [0 : 2]) translate([770 + i * 55, 250, 0]) { spacer(2); if (i == 0) translate([-22, -40, 0]) label("spacer_2 x3"); }
+    // splices, small parts, the tests
+    for (i = [0 : 7]) translate([20 + i * 22, 330, 0]) translate([-(outer_r_in + outer_r_out) / 2, 30, 0]) splice(outer_r_in, outer_r_out);
+    translate([20, 330, 0]) translate([0, -32, 0]) label("outer_splice x8");
+    for (i = [0 : 7]) translate([210 + i * 22, 330, 0]) translate([-(mid_r_in + mid_r_out) / 2, 30, 0]) splice(mid_r_in, mid_r_out);
+    translate([210, 330, 0]) translate([0, -32, 0]) label("mid_splice x8");
+    for (i = [0 : 1]) translate([400 + i * 12, 320, 0]) collar(collar_roll_len);
+    for (i = [0 : 1]) translate([430 + i * 12, 320, 0]) collar(collar_pitch_len);
+    translate([400, 320, 0]) label("collars");
+    for (i = [0 : 5]) translate([470 + i * 11, 320, 0]) shim();
+    translate([470, 320, 0]) label("shim x6");
+    for (i = [0 : 1]) translate([550 + i * 20, 320, 0]) yaw_spacer();
+    translate([545, 320, 0]) label("yaw_spacer x2");
+    translate([620, 300, 0]) { fit_test(); translate([0, 0, 0]) label("fit_test - first"); }
+    translate([760, 300, 0]) { pivot_test(); label("pivot_test - second"); }
+}
+
+if (part == "print_all") {
+    print_all();
+} else if (part == "assembly") {
     color("SteelBlue") base();
     rotate([90, 0, 0]) {
         color("Orange") { outer_ring(); splices_at_joints(outer_r_in, outer_r_out); }
