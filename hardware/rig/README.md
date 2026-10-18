@@ -92,6 +92,11 @@ one is at hand.
 - **Centre of mass on the axes.** `drop` (20 mm) is how far the holder plate sits below the pitch axis: it must equal
   the drone's CoM height above its frame bottom, battery on. Balance it: a correct drone stays where it is put on
   pitch and roll. Off, the gimbal tips on its own and I has to hold it up
+- **The drone on the holder: two Velcro straps** through the plate's slots, around the frame's centre. Slide the
+  frame fore and aft before the final pull to balance pitch. A thin rubber or anti-slip pad under the frame stops
+  it creeping when the PID shakes it. Backup, not drawn yet: the frame's two side tabs line up with the holder's
+  arms and could take M3 screws into posts with fore-aft slots — the owner measured ~36 mm between the tab holes,
+  by eye; tab height above the bottom plate, thickness and hole size are still to measure before drawing them
 - **Locking axes for single-axis tuning.** Each pivot has zip-tie holes either side of it on both members; a tie
   through both stops that axis. For roll alone, lock pitch and yaw
 - Clamp the foot's free end to the table edge, or screw it down: the gimbal stands ~360 mm tall on a 60 mm strip
