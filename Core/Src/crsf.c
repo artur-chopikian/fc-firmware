@@ -108,7 +108,7 @@ uint8_t crsf_link_ok(uint32_t now_ms) {
     // Signed: the UART interrupt can stamp a frame one tick after the loop read now_ms,
     // and unsigned that difference is 4 billion ms - a link "lost" for one cycle, which
     // disarmed on the bench several times a minute. Signed, it is -1, and still wraps safely.
-    return crsf_seen && ((int32_t) (now_ms - crsf_last_ms) < (int32_t) CRSF_TIMEOUT_MS);
+    return crsf_seen && (int32_t) (now_ms - crsf_last_ms) < (int32_t) CRSF_TIMEOUT_MS;
 }
 
 uint32_t crsf_rc_frame_count(void) {
