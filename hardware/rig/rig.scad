@@ -191,6 +191,7 @@ module holder() {
     plate = holder_plate;
     end_r0 = holder_r - ring_w;
     blk_y0 = holder_r - 29;
+    end_w = 32;            // end blocks: narrow enough that the holder fits 220 mm diagonally
     arm_z = -drop - plate[2];   // plate bottom
     rib_z = arm_z;
     difference() {
@@ -198,14 +199,14 @@ module holder() {
             translate([-plate[0] / 2, -plate[1] / 2, arm_z]) cube(plate);
             for (m = [0, 1]) mirror([0, m, 0]) {
                 translate([-6, 0, rib_z]) cube([12, blk_y0 + 12, 8]);                        // arm
-                translate([-20, blk_y0, rib_z]) cube([40, 12, 8]);                           // crossbar
-                translate([-20, blk_y0, rib_z]) cube([40, 12, -rib_z - boss_t / 2]);           // riser
-                translate([-20, blk_y0, -boss_t / 2]) cube([40, holder_r - blk_y0, boss_t]); // end block
-                // 45 deg wedge under the end block's overhang, so it prints without supports;
-                // it stays well inside the mid ring's sweep (checked)
+                translate([-end_w / 2, blk_y0, rib_z]) cube([end_w, 12, 8]);                   // crossbar
+                translate([-end_w / 2, blk_y0, rib_z]) cube([end_w, 12, -rib_z - boss_t / 2]); // riser
+                translate([-end_w / 2, blk_y0, -boss_t / 2]) cube([end_w, holder_r - blk_y0, boss_t]); // end block
+                // 55 deg wedge under the end block's overhang, steeper than a slicer's 45 deg
+                // support threshold; it stays well inside the mid ring's sweep (checked)
                 hull() {
-                    translate([-20, blk_y0 + 12 - 0.01, -boss_t / 2 - (holder_r - blk_y0 - 12)]) cube([40, 0.01, holder_r - blk_y0 - 12]);
-                    translate([-20, holder_r - 0.01, -boss_t / 2 - 0.01]) cube([40, 0.01, 0.01]);
+                    translate([-end_w / 2, blk_y0 + 12 - 0.01, -boss_t / 2 - (holder_r - blk_y0 - 12) * tan(55)]) cube([end_w, 0.01, (holder_r - blk_y0 - 12) * tan(55)]);
+                    translate([-end_w / 2, holder_r - 0.01, -boss_t / 2 - 0.01]) cube([end_w, 0.01, 0.01]);
                 }
             }
         }
@@ -214,7 +215,7 @@ module holder() {
             // nut slot: the nut stands on a corner (5.5 AF is 6.35 across corners), so the floor
             // sits half that below the bolt and the nut lands centred on it
             translate([-m3_nut / 2, end_r0 - m3_nut_h, -5.5 / cos(30) / 2 - 0.05]) cube([m3_nut, m3_nut_h, 20]);
-            for (x = [-14, 14]) translate([x, end_r0 + ring_w / 2, -50]) cylinder(d = tie, h = 100);
+            for (x = [-11, 11]) translate([x, end_r0 + ring_w / 2, -50]) cylinder(d = tie, h = 100);
         }
         strap_slots();
     }
@@ -385,6 +386,9 @@ module drone_ghost() {
     %translate([-35, -20, -drop + 20]) cube([70, 40, 40]);   // battery, on top
 }
 
+// Puts a ring part's flat face on z = 0.
+module on_bed() { translate([0, 0, ring_t / 2]) children(); }
+
 // Everything to print, as it lies on the bed, as many as are needed, labelled.
 module label(txt) { color("Black") translate([0, -14, 0]) linear_extrude(1) text(txt, size = 7); }
 
@@ -440,18 +444,20 @@ if (part == "print_all") {
     color("DimGray") mid_hw();
     color("Tomato") holder();
     drone_ghost();
+// Single parts are exported as they go on the bed: a quarter turned to run from 0 to 90
+// deg fits a 165 mm square, and the holder lies corner to corner. Nothing to rotate in a slicer.
 } else if (part == "outer_ring_pivot") {
-    outer_ring(-45, 45);                        // roll bearing; print 2
+    on_bed() rotate([0, 0, 45]) outer_ring(-45, 45);       // roll bearing; print 2
 } else if (part == "outer_ring_top") {
-    outer_ring(45, 135);
+    on_bed() rotate([0, 0, -45]) outer_ring(45, 135);
 } else if (part == "outer_ring_bottom") {
-    outer_ring(225, 315);                       // with the yaw block
+    on_bed() rotate([0, 0, -225]) outer_ring(225, 315);    // with the yaw block
 } else if (part == "mid_ring_pin") {
-    mid_ring(-45, 45);                          // roll bolt and nut; print 2
+    on_bed() rotate([0, 0, 45]) mid_ring(-45, 45);         // roll bolt and nut; print 2
 } else if (part == "mid_ring_bearing") {
-    mid_ring(45, 135);                          // pitch bearing; print 2
+    on_bed() rotate([0, 0, -45]) mid_ring(45, 135);        // pitch bearing; print 2
 } else if (part == "holder") {
-    holder();
+    translate([0, 0, drop + holder_plate[2]]) rotate([0, 0, 45]) holder();   // plate and arms on the bed
 } else if (part == "base") {
     base();
 } else if (part == "outer_splice") {

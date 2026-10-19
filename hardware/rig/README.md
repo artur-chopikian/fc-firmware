@@ -25,19 +25,21 @@ so the press fits are measured on this printer, not guessed.
    `collar_pitch`: assemble a real pivot — M3 × 35, shim (step to the bearing), 623 in the seat, collar (step to the
    bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, so will the four ring pivots
 
-PETG preferred, 4 perimeters, 30–40 % infill, 0.4 mm nozzle, every part flat as exported (rings face down; the shims,
-collars and yaw spacers are best printed 100 % solid). The outer ring quarters are 233 mm long: diagonally on a
-220 mm bed (~211 mm of diagonal), straight on 240 mm or more. The holder (260 × 44 mm) needs ~215 mm diagonally —
-tight on a 220 mm bed. ~870 cm³ solid, roughly 650–700 g at those settings — the slicer will say exactly.
+Printer: Ender 3 SE, 220 × 220 mm bed, 0.4 mm nozzle, PETG. **Every STL is exported lying as it goes on the bed** —
+nothing to rotate or support in the slicer: a ring quarter turned to run corner to corner fits a 165 mm square, the
+holder lies diagonally with ~7 mm to spare a side (so keep the skirt close or off). Checked for overhangs steeper than
+45°: what is left are the tops of holes lying down (≤ 10 mm, bridged) and the roofs of nut slots — no supports.
+PETG, 4 perimeters, 30–40 % infill; the shims, collars and yaw spacers are best printed 100 % solid.
+~810 cm³ solid in 58 pieces, roughly 570–620 g at those settings — the slicer will say exactly.
 
 | Part | Count | Size, mm |
 |------|------:|---------|
-| `outer_ring_pivot` — roll bearing seat | 2 | 233 × 57 × 18 |
-| `outer_ring_top` | 1 | 233 × 57 × 18 |
-| `outer_ring_bottom` — yaw block | 1 | 233 × 65 × 18 |
-| `mid_ring_pin` — roll screw and nut | 2 | 205 × 51 × 18 |
-| `mid_ring_bearing` — pitch bearing seat | 2 | 205 × 51 × 18 |
-| `holder` | 1 | 260 × 44 × 52 |
+| `outer_ring_pivot` — roll bearing seat | 2 | 165 × 165 × 18 on the bed |
+| `outer_ring_top` | 1 | 165 × 165 × 18 |
+| `outer_ring_bottom` — yaw block | 1 | 165 × 165 × 18 |
+| `mid_ring_pin` — roll screw and nut | 2 | 145 × 145 × 18 |
+| `mid_ring_bearing` — pitch bearing seat | 2 | 145 × 145 × 18 |
+| `holder` — lies diagonally | 1 | 207 × 207 × 52 |
 | `base` — the foot: yaw post on a strip for a clamp | 1 | 155 × 60 × 38 |
 | `yaw_cap` — over the 608, takes the thrust | 1 | Ø44 × 2 |
 | `outer_splice` | 8 | 69 × 15 × 4 |
@@ -121,7 +123,7 @@ one is at hand.
   hang below the axis too, so the drone's own CoM ends up a few mm above it; the let-go test balances the whole,
   which is what counts
 - **Locking an axis for single-axis tuning.** Pitch: a zip tie through the holder's end block and the mid ring's
-  boss holes, which line up. Yaw: ties from the holes in the outer ring's bottom block to the holes across the post.
+  boss holes (4–5 mm apart, close enough for a tie). Yaw: ties from the holes in the outer ring's bottom block to the holes across the post.
   Roll: the outer ring's holes run across the mid ring's, so use **two** ties per side, one through the upper and one
   through the lower hole of the outer ring's boss, each wrapped round the mid ring next to its pivot; pulling against
   each other they hold it. For roll alone, lock pitch and yaw
@@ -136,7 +138,9 @@ one is at hand.
 - Each pivot stack: nothing that turns touches the fixed member; the bearings sit in their seats
 - Screw lengths: roll and pitch M3 × 35 pass their nuts by 1.6 and 3.6 mm; splice M3 × 25 by 2.6 mm; the cap screws
   reach their nuts 18 mm down; the M8 × 30's tip is asserted in the model to stay inside the yaw block
-- Every STL is a closed solid; every ring quarter is flat on one face (18 mm thick throughout)
+- Every STL is a closed solid; every ring quarter is flat on one face (18 mm thick throughout); each part's smallest
+  footprint fits 220 × 220 (the holder with 6.8 mm a side); no face points down steeper than 45° except hole tops
+  and nut-slot roofs
 - Reviewed independently (fresh eyes) for screw lengths, assembly order, printability and the parts list; the
   findings are fixed above
 - Not checked by any model: how this printer prints holes — that is what `fit_test` is for; the bearings' inner
