@@ -459,11 +459,11 @@ if (part == "print_all") {
 } else if (part == "holder") {
     translate([0, 0, drop + holder_plate[2]]) rotate([0, 0, 45]) holder();   // plate and arms on the bed
 } else if (part == "base") {
-    base();
+    translate([0, 0, -(post_top - post_h - base_t)]) base();   // strip on the bed
 } else if (part == "outer_splice") {
-    splice(outer_r_in, outer_r_out);            // print 8: both faces of 4 joints
+    translate([0, 0, splice_t / 2]) splice(outer_r_in, outer_r_out);   // print 8: both faces of 4 joints
 } else if (part == "mid_splice") {
-    splice(mid_r_in, mid_r_out);                // print 8
+    translate([0, 0, splice_t / 2]) splice(mid_r_in, mid_r_out);       // print 8
 } else if (part == "collar_roll") {
     collar(collar_roll_len);                    // print 2, step up
 } else if (part == "collar_roll_short") {
