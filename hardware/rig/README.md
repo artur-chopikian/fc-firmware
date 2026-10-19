@@ -63,13 +63,13 @@ screws everywhere M3 is called for; no washers — the printed shims and spacers
 | Item | Need | Buy | ₴ |
 |------|-----:|-----|--:|
 | 623 bearing, 3 × 10 × 4 | 4 | [CX 623 2RS](https://epicentrk.ua/ua/shop/mplc-pidsipnik-cx-623-2rs-p480-1edac418-3ac8-69e6-b29c-754453cae729.html), marketplace, 30 each | 120 |
-| 608ZZ bearing, 8 × 22 × 7 | 1 | [EXL 608 ZZ](https://epicentrk.ua/ua/shop/pidshypnyk-radialnyi-kulkovyi-608-zz.html) | 10 |
+| 608ZZ bearing, 8 × 22 × 7 | 1 | [180018 (608 ZZ)](https://epicentrk.ua/ua/shop/pidshipnik-kulk-y-radialniy-odnoryadniy-2-zakhisni-shaybi-180018-608-zz.html) | 22 |
 | M3 × 25 — splices (8 joints × 4) and the yaw cap (3) | 35 | [DIN 7985, 25 pcs](https://epicentrk.ua/ua/shop/vint-metricheskiy-din-7985-3x25-mm-25-sht-expert-fix.html) × 2 | 56 |
 | M3 × 35 — the four pivots | 4 | [DIN 7985, 20 pcs](https://epicentrk.ua/ua/shop/vint-metricheskiy-tsb-din7985-3x35-mm-20-sht-expert-fix.html) | 28 |
 | M3 nut | 39 | [DIN 934, 130 pcs](https://epicentrk.ua/ua/shop/gayka-shestigrannaya-m3-130-sht-expert-fix.html) | 34 |
 | M8 × 30 — yaw | 1 | [DIN 912, 6 pcs](https://epicentrk.ua/ua/shop/bolt-metricheskiy-din-912-8x30-mm-6-sht-expert-fix.html) | 45 |
 | M8 nut | 1 | [DIN 934, 12 pcs](https://epicentrk.ua/ua/shop/gayka-shestigrannaya-m8-12-sht-expert-fix.html) | 20 |
-| Velcro strap, 25 mm — drone to the holder | 2 | [Vorel 25 × 300, 10 pcs](https://epicentrk.ua/ua/shop/khomut-lypuchka-vorel-25-x-300-mm-10-sht-73843-bilyi.html) | 85 |
+| Velcro strap, 25 mm — drone to the holder | 2 | [Vorel 25 × 300, 10 pcs, black](https://epicentrk.ua/ua/shop/khomut-lypuchka-vorel-25-x-300-mm-10-sht-73853-chornyi.html) | 85 |
 | zip ties — locking an axis | a few | [HausMark 2.5 × 150, 100 pcs](https://epicentrk.ua/ua/shop/stiazhka-dlia-kabeliu-hausmark-2-5kh150-mm-100-sht-chornyi.html) | 52 |
 | clamp — the foot to the table edge | 1 | [Tolsen 10201, quick F-clamp, 150 mm, soft non-marking pads](https://epicentrk.ua/ua/shop/strubtsina-tolsen-10201.html) | 252 |
 | **Total** | | | **≈ 700** |
