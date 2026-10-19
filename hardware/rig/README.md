@@ -71,8 +71,8 @@ screws everywhere M3 is called for; no washers — the printed shims and spacers
 | M8 nut | 1 | [DIN 934, 12 pcs](https://epicentrk.ua/ua/shop/gayka-shestigrannaya-m8-12-sht-expert-fix.html) | 20 |
 | Velcro strap, 25 mm — drone to the holder | 2 | [Vorel 25 × 300, 10 pcs](https://epicentrk.ua/ua/shop/khomut-lypuchka-vorel-25-x-300-mm-10-sht-73843-bilyi.html) | 85 |
 | zip ties — locking an axis | a few | [HausMark 2.5 × 150, 100 pcs](https://epicentrk.ua/ua/shop/stiazhka-dlia-kabeliu-hausmark-2-5kh150-mm-100-sht-chornyi.html) | 52 |
-| clamp — the foot to the table edge | 1 | [Expert 2301, G-type, 75 mm](https://epicentrk.ua/ua/shop/strubtsina-expert-tools-2301.html) | 100 |
-| **Total** | | | **≈ 550** |
+| clamp — the foot to the table edge | 1 | [Tolsen 10201, quick F-clamp, 150 mm, soft non-marking pads](https://epicentrk.ua/ua/shop/strubtsina-tolsen-10201.html) | 252 |
+| **Total** | | | **≈ 700** |
 
 Also: an anti-slip pad under the frame (on hand). The 623 2RS has rubber seals, which drag a little more than shields
 (ZZ); if it feels sticky,
