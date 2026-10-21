@@ -7,6 +7,8 @@ and may be slid ±10 mm fore and aft to balance it, so the mid ring is 266 mm in
 
 `rig.scad` is parametric: every size is a variable at the top. Open it in OpenSCAD and press F5; pick a view in
 Window → Customizer (`assembly`, `print_all`, or any single part). `make rig` exports one STL per part to `stl/`.
+`make rig-share` packs them for whoever prints, with notes in Ukrainian, into `share/`: `gimbal-fit-test.zip`
+(print this first) and `gimbal-preview.zip` (the whole set, to look at — final sizes come after the fit test).
 
 Mid ring 266 mm inside, outer ring 330 mm outside, ~380 mm tall on its foot. What was checked is at the end.
 

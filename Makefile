@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor telemetry rig clean restore-ardupilot test replay
+.PHONY: help build flash wait-dfu dfu monitor telemetry rig rig-share clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -22,6 +22,7 @@ help:
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make rig                export the test gimbal's printable parts to hardware/rig/stl/"
+	@echo "make rig-share          pack the STLs into zips for the printer, in hardware/rig/share/"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -102,6 +103,21 @@ rig:
 	  echo "  $$p"; \
 	  openscad -q --export-format binstl -D "part=\"$$p\"" -o hardware/rig/stl/$$p.stl hardware/rig/rig.scad || exit 1; \
 	done
+
+
+# Zips to send to whoever prints: the fit test alone, and the whole set for a look. Run after `make rig`
+RIG_SHARE = hardware/rig/share
+rig-share:
+	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
+	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-test $(RIG_SHARE)/tmp/gimbal-preview/stl
+	@cp hardware/rig/stl/fit_test.stl $(RIG_SHARE)/tmp/gimbal-fit-test/
+	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-test/README.txt
+	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
+	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
+	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-test.zip gimbal-fit-test && zip -qrX ../gimbal-preview.zip gimbal-preview
+	@rm -rf $(RIG_SHARE)/tmp
+	@ls -l $(RIG_SHARE)/*.zip
 
 clean:
 	rm -rf build
