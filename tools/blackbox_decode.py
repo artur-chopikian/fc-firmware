@@ -40,6 +40,7 @@ V2_COLS = [f"{t}_{ax}" for ax in "rpy" for t in ("sp", "p", "i", "d")] + ["thr",
 
 FLAG_ARMED = 1 << 0
 FLAG_LINK = 1 << 1
+FLAG_ANGLE = 1 << 2   # v2 firmware with angle mode; 0 before it
 
 LSB_PER_DPS = 16.4   # ICM42688-P at +-2000 dps
 LOOP_US = 500        # 2 kHz
@@ -137,7 +138,8 @@ def main():
 
     armed = sum(1 for r in recs if r["flags"] & FLAG_ARMED)
     link = sum(1 for r in recs if r["flags"] & FLAG_LINK)
-    print(f"  armed        {armed}/{len(recs)}      link {link}/{len(recs)}")
+    angle = sum(1 for r in recs if r["flags"] & FLAG_ANGLE)
+    print(f"  armed        {armed}/{len(recs)}      link {link}/{len(recs)}      angle mode {angle}/{len(recs)}")
 
     # The rate is only meaningful inside one arm session: between them the loop
     # counter runs on while nothing is logged, which would drag the average down.
@@ -191,7 +193,7 @@ def main():
         with open(args.csv, "w") as f:
             # v2 columns only when every record has them: a mixed capture stays rectangular
             extra = V2_COLS if all(r["ver"] >= 2 for r in recs) else []
-            f.write("t_s,seq,ticks,armed,link,gx_dps,gy_dps,gz_dps,"
+            f.write("t_s,seq,ticks,armed,link,angle,gx_dps,gy_dps,gz_dps,"
                     "fx_dps,fy_dps,fz_dps,m1,m2,m3,m4"
                     + "".join("," + c for c in extra) + "\n")
             t0 = recs[0]["ticks"]
@@ -199,6 +201,7 @@ def main():
                 f.write(f"{(r['ticks'] - t0) * LOOP_US / 1e6:.6f},{r['seq']},{r['ticks']},"
                         f"{1 if r['flags'] & FLAG_ARMED else 0},"
                         f"{1 if r['flags'] & FLAG_LINK else 0},"
+                        f"{1 if r['flags'] & FLAG_ANGLE else 0},"
                         f"{r['gx'] / LSB_PER_DPS:.3f},{r['gy'] / LSB_PER_DPS:.3f},"
                         f"{r['gz'] / LSB_PER_DPS:.3f},"
                         f"{r['fx'] / LSB_PER_DPS:.3f},{r['fy'] / LSB_PER_DPS:.3f},"

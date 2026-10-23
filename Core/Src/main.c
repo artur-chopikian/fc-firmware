@@ -39,6 +39,7 @@
 #include "attitude.h"
 #include "pid.h"
 #include "mixer.h"
+#include "angle.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -90,6 +91,10 @@ static const float RATE_Y_MAX = 166.5f;     // deg/s at full stick, ACRO_Y_RATE
 static const float AP_TO_OURS = (3.14159265f / 180.0f) * 0.5f;
 static const float D_ALPHA_30HZ = 0.086f;   // ATC_RAT_RLL/PIT_FLTD = 30 Hz at 2 kHz
 static const float I_LIMIT = 0.25f;         // ATC_RAT_xxx_IMAX 0.5, on our scale
+// Angle mode, on the 2-position switch on channel 8: down acro, up angle. Yaw stays a rate.
+static const uint8_t MODE_CH = 7;
+static const float ANGLE_MAX = 30.0f;       // deg at full stick, ATC_ANGLE_MAX
+static const float ANGLE_P = 4.5f;          // deg/s per deg of error, ATC_ANG_RLL/PIT_P
 // Armed motors never drop below this: a stopped motor restarts late and may desync.
 // Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
 // for both until they are split. 0.05 felt weak on the bench.
@@ -108,8 +113,9 @@ static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop 
 static float setpoint[3]; // deg/s, from the sticks (step 2)
 static float throttle;    // 0..1, from the throttle stick (step 2)
 static float correction[3]; // from the PIDs (step 3), 0 on the ground (step 4)
+static uint8_t angle_mode;  // from the mode switch, 0 without a link
 
-static char text[192];
+static char text[256];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
@@ -337,8 +343,20 @@ int main(void)
 
             // Sticks to setpoints. Stick forward reads high but nose down is - pitch, hence
             // the minus (ArduPilot had RC2_REVERSED = 1 for the same reason).
-            setpoint[0] = stick(0) * RATE_RP_MAX;
-            setpoint[1] = -stick(1) * RATE_RP_MAX;
+            // No link reads 880 us on every channel, so it falls to acro - where the
+            // setpoints are zeroed below anyway.
+            angle_mode = crsf_to_us(crsf_channel(MODE_CH)) > 1500;
+            if (angle_mode) {
+                // The error is in Euler angles, the setpoint a body rate: the same thing
+                // near level, and within 30 deg close enough for one P term.
+                setpoint[0] = angle_to_rate(stick(0) * ANGLE_MAX, att.roll * 57.29578f,
+                                            ANGLE_P, RATE_RP_MAX);
+                setpoint[1] = angle_to_rate(-stick(1) * ANGLE_MAX, att.pitch * 57.29578f,
+                                            ANGLE_P, RATE_RP_MAX);
+            } else {
+                setpoint[0] = stick(0) * RATE_RP_MAX;
+                setpoint[1] = -stick(1) * RATE_RP_MAX;
+            }
             setpoint[2] = stick(3) * RATE_Y_MAX;
             throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
             if (RIG_MODE) {
@@ -396,7 +414,8 @@ int main(void)
             const int16_t raw[3]  = {s.x, s.y, s.z};
             const float   filt[3] = {gx_f, gy_f, gz_f};
             const uint8_t flags   = (arming_is_armed() ? BLACKBOX_FLAG_ARMED : 0u)
-                                  | (link_ok ? BLACKBOX_FLAG_LINK : 0u);
+                                  | (link_ok ? BLACKBOX_FLAG_LINK : 0u)
+                                  | (angle_mode ? BLACKBOX_FLAG_ANGLE : 0u);
 
             uint16_t mot[4];
             motors_get(mot); // what the timers got, clamping included
@@ -429,10 +448,10 @@ int main(void)
             // One line, short enough for a terminal: state, attitude, rate loop, motors, health.
             // jit is the spread of the TIM6 period in us (cycles at 240 MHz).
             const int len = snprintf(text, sizeof text,
-                                     "arm=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
+                                     "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
                                      "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
-                                     arming_is_armed(), crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
+                                     arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * 57.29578f, att.pitch * 57.29578f,
                                      setpoint[0], setpoint[1], setpoint[2],
                                      correction[0], correction[1], correction[2],

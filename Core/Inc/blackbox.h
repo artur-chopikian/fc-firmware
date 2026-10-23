@@ -16,6 +16,7 @@
 // Bits of the record's `flags` byte. Shared with the decoder - change one, change both.
 #define BLACKBOX_FLAG_ARMED (1u << 0)
 #define BLACKBOX_FLAG_LINK  (1u << 1)
+#define BLACKBOX_FLAG_ANGLE (1u << 2)
 
 // setpoint in deg/s and pids[] in roll, pitch, yaw order, as the loop just used them.
 void blackbox_log(uint32_t ticks, uint8_t flags,
