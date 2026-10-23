@@ -154,6 +154,28 @@ static void test_p_i_d_add_up(void) {
     CHECK_NEAR(pid_update(&pid, 200.0f, 150.0f, DT), 0.1 + 0.01 * 50.0 * 0.0005, 1e-6);
 }
 
+// The blackbox reads the terms from the struct: they must be the parts of what was returned.
+static void test_terms_are_kept_for_the_log(void) {
+    struct pid pid;
+    pid_init(&pid, 0.002f, KI, 0.00002f, 1.0f, I_LIMIT);
+    pid_update(&pid, 0.0f, 100.0f, DT);
+    float out = pid_update(&pid, 150.0f, 101.0f, DT);
+    CHECK_NEAR(pid.p_term, 0.002 * 49.0, 1e-6);
+    CHECK_NEAR(pid.d_term, -0.04, 1e-5);
+    CHECK_NEAR(pid.p_term + pid.integral + pid.d_term, out, 1e-6);
+}
+
+// On the ground the correction is thrown away; the log must not show terms that never acted.
+static void test_reset_clears_the_logged_terms(void) {
+    struct pid pid;
+    pid_init(&pid, 0.002f, KI, 0.00002f, 1.0f, I_LIMIT);
+    pid_update(&pid, 0.0f, 100.0f, DT);
+    pid_update(&pid, 150.0f, 101.0f, DT);
+    pid_reset(&pid);
+    CHECK_NEAR(pid.p_term, 0.0, 1e-9);
+    CHECK_NEAR(pid.d_term, 0.0, 1e-9);
+}
+
 int main(void) {
     RUN(test_no_error_no_correction);
     RUN(test_p_pushes_toward_the_setpoint);
@@ -170,5 +192,7 @@ int main(void) {
     RUN(test_i_stops_at_its_limit);
     RUN(test_reset_forgets_i);
     RUN(test_p_i_d_add_up);
+    RUN(test_terms_are_kept_for_the_log);
+    RUN(test_reset_clears_the_logged_terms);
     return TEST_SUMMARY();
 }

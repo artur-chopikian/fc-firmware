@@ -15,12 +15,15 @@ struct pid {
     float d_rate_f;         // the gyro's change after the low-pass, deg/s^2
     float integral;         // the I term itself, on the mixer's scale
     float i_limit;          // |integral| never exceeds this: a stuck error must not wind it up forever
+    float p_term;           // last call's P and D, on the mixer's scale - kept for the blackbox,
+    float d_term;           // as Betaflight's pidAxisData_t; I is `integral` itself
 };
 
 void pid_init(struct pid *pid, float kp, float ki, float kd, float d_alpha, float i_limit);
 
 // Forget the accumulated I and the D filter. Called every cycle while disarmed, so
-// the minutes on the ground do not come out as a jolt at take-off.
+// the minutes on the ground do not come out as a jolt at take-off. Zeroes p_term and
+// d_term too: on the ground the correction is dropped, and the log must show that.
 void pid_reset(struct pid *pid);
 
 // setpoint and measurement in deg/s, dt in seconds. Returns the correction,
