@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor telemetry clean restore-ardupilot test replay
+.PHONY: help build flash wait-dfu dfu monitor telemetry rig rig-share clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -21,6 +21,8 @@ help:
 	@echo "make telemetry          print only the telemetry lines, blackbox bytes dropped (quit: Ctrl-C)"
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
+	@echo "make rig                export the test gimbal's printable parts to hardware/rig/stl/"
+	@echo "make rig-share          pack the STLs into zips for the printer, in hardware/rig/share/"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -88,6 +90,34 @@ replay: $(HOST_BUILD)/replay_attitude
 # While armed the port also carries the binary blackbox, which `screen` shows as garbage
 telemetry:
 	@python3 tools/telemetry.py $(PORT)
+
+# The test gimbal: one STL per printable part, from the parametric hardware/rig/rig.scad
+RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
+             holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
+             collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
+             fit_test pivot_test
+
+rig:
+	@mkdir -p hardware/rig/stl
+	@for p in $(RIG_PARTS); do \
+	  echo "  $$p"; \
+	  openscad -q --export-format binstl -D "part=\"$$p\"" -o hardware/rig/stl/$$p.stl hardware/rig/rig.scad || exit 1; \
+	done
+
+
+# Zips to send to whoever prints: the fit test alone, and the whole set for a look. Run after `make rig`
+RIG_SHARE = hardware/rig/share
+rig-share:
+	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
+	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-test $(RIG_SHARE)/tmp/gimbal-preview/stl
+	@cp hardware/rig/stl/fit_test.stl $(RIG_SHARE)/tmp/gimbal-fit-test/
+	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-test/README.txt
+	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
+	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
+	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-test.zip gimbal-fit-test && zip -qrX ../gimbal-preview.zip gimbal-preview
+	@rm -rf $(RIG_SHARE)/tmp
+	@ls -l $(RIG_SHARE)/*.zip
 
 clean:
 	rm -rf build
