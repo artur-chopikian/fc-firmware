@@ -4,7 +4,8 @@
     cat /dev/cu.usbmodem* > bb.bin          # on the Mac, Ctrl-C to stop
     python3 tools/blackbox_decode.py bb.bin --csv out.csv
 
-The stream carries two things at once: 32-byte binary records at the loop rate,
+The stream carries two things at once: binary records at the loop rate (64 bytes in
+version 2, 32 in version 1 - both are read),
 and the one-per-second human-readable telemetry line. They are told apart by the
 0xA5C3 magic that opens every record - ASCII text cannot contain 0xA5, so a text
 line is simply skipped while hunting for the next record.
@@ -23,16 +24,32 @@ Plain struct, no dependencies.
 import argparse, collections, struct, sys
 
 MAGIC = 0xA5C3
-SIZE = 32
-VER = 1
 
-# Must match blackbox.c. Little-endian, packed, 32 bytes.
+# Must match blackbox.c. Little-endian, packed. The version byte follows the magic,
+# so it picks the layout before anything else is read.
 #   magic ver flags seq spare ticks  gx gy gz  fx fy fz  m1 m2 m3 m4
-REC = struct.Struct("<HBBHHI3h3h4H")
-assert REC.size == SIZE
+V1_FMT = "<HBBHHI3h3h4H"
+
+# What v2 appends, in record order: name, count, scale. A count of 3 is one per axis,
+# named _r, _p, _y. Followed by a uint16 spare.
+V2_FIELDS = [("sp", 3, 10), ("p", 3, 1e4), ("i", 3, 1e4), ("d", 3, 1e4),
+             ("thr", 1, 1e4), ("roll", 1, 100), ("pitch", 1, 100)]
+V2_EXTRA = [(f"{name}_{ax}" if n == 3 else name, scale)
+            for name, n, scale in V2_FIELDS for ax in ("rpy" if n == 3 else "-")]
+V2_COLS = [col for col, _ in V2_EXTRA]
+
+RECS = {
+    1: struct.Struct(V1_FMT),
+    2: struct.Struct(V1_FMT + f"{len(V2_EXTRA)}hH"),
+}
+EXTRA = {1: [], 2: V2_EXTRA}  # fields past the v1 ones, per version
+assert RECS[1].size == 32 and RECS[2].size == 64
+SIZE = min(r.size for r in RECS.values())
+V1_LEN = len(RECS[1].unpack(bytes(RECS[1].size)))
 
 FLAG_ARMED = 1 << 0
 FLAG_LINK = 1 << 1
+FLAG_ANGLE = 1 << 2   # v2 firmware with angle mode; 0 before it
 
 LSB_PER_DPS = 16.4   # ICM42688-P at +-2000 dps
 LOOP_US = 500        # 2 kHz
@@ -44,16 +61,21 @@ def decode(data):
     resyncs = 0
     text = bytearray()
     while i + SIZE <= n:
-        if data[i] == (MAGIC & 0xFF) and data[i + 1] == (MAGIC >> 8):
+        rec = RECS.get(data[i + 2])
+        if (data[i] == (MAGIC & 0xFF) and data[i + 1] == (MAGIC >> 8) and rec
+                and i + rec.size <= n):
             text.clear() # a line is always written whole, so anything here is a fragment
-            f = REC.unpack_from(data, i)
-            yield ("rec", {
+            f = rec.unpack_from(data, i)
+            r = {
                 "ver": f[1], "flags": f[2], "seq": f[3], "ticks": f[5],
                 "gx": f[6], "gy": f[7], "gz": f[8],
                 "fx": f[9], "fy": f[10], "fz": f[11],
                 "m1": f[12], "m2": f[13], "m3": f[14], "m4": f[15],
-            })
-            i += SIZE
+            }
+            for (col, scale), v in zip(EXTRA[f[1]], f[V1_LEN:]):
+                r[col] = v / scale
+            yield ("rec", r)
+            i += rec.size
             continue
         b = data[i]
         if 32 <= b < 127:
@@ -100,9 +122,8 @@ def main():
     print(f"  bytes outside records  {skipped}  "
           f"({skipped / len(data) * 100:.2f}% - the lead-in plus any gap)")
 
-    bad_ver = {r['ver'] for r in recs} - {VER}
-    if bad_ver:
-        print(f"  !! unexpected record versions: {sorted(bad_ver)}")
+    vers = sorted({r['ver'] for r in recs})
+    print(f"  version      {vers}" + ("  !! mixed - two firmwares in one capture" if len(vers) > 1 else ""))
 
     # seq is 16 bits and wraps every 65536 records; step should always be 1.
     gaps, steps = [], collections.Counter()
@@ -119,7 +140,8 @@ def main():
 
     armed = sum(1 for r in recs if r["flags"] & FLAG_ARMED)
     link = sum(1 for r in recs if r["flags"] & FLAG_LINK)
-    print(f"  armed        {armed}/{len(recs)}      link {link}/{len(recs)}")
+    angle = sum(1 for r in recs if r["flags"] & FLAG_ANGLE)
+    print(f"  armed        {armed}/{len(recs)}      link {link}/{len(recs)}      angle mode {angle}/{len(recs)}")
 
     # The rate is only meaningful inside one arm session: between them the loop
     # counter runs on while nothing is logged, which would drag the average down.
@@ -144,6 +166,11 @@ def main():
         print(f"  {axis}  min {min(v):8.1f}  max {max(v):8.1f}  mean {mean:7.2f}  deg/s")
     m = [max(r[f"m{k}"] for r in recs) for k in (1, 2, 3, 4)]
     print(f"  motors max   {m}  us")
+    v2 = [r for r in recs if r["ver"] == 2]
+    for k, col in enumerate(V2_COLS if v2 else []):
+        v = [r[col] for r in v2]
+        end = "\n" if k % 3 == 2 or k == len(V2_COLS) - 1 else ""
+        print(f"  {col:<6} {min(v):9.4f} .. {max(v):9.4f}", end=end)
 
     if texts:
         print("\n  telemetry lines picked out of the same stream:")
@@ -161,18 +188,23 @@ def main():
 
     if args.csv:
         with open(args.csv, "w") as f:
-            f.write("t_s,seq,ticks,armed,link,gx_dps,gy_dps,gz_dps,"
-                    "fx_dps,fy_dps,fz_dps,m1,m2,m3,m4\n")
+            # v2 columns only when every record has them: a mixed capture stays rectangular
+            extra = V2_COLS if all(r["ver"] == 2 for r in recs) else []
+            f.write("t_s,seq,ticks,armed,link,angle,gx_dps,gy_dps,gz_dps,"
+                    "fx_dps,fy_dps,fz_dps,m1,m2,m3,m4"
+                    + "".join("," + c for c in extra) + "\n")
             t0 = recs[0]["ticks"]
             for r in recs:
                 f.write(f"{(r['ticks'] - t0) * LOOP_US / 1e6:.6f},{r['seq']},{r['ticks']},"
                         f"{1 if r['flags'] & FLAG_ARMED else 0},"
                         f"{1 if r['flags'] & FLAG_LINK else 0},"
+                        f"{1 if r['flags'] & FLAG_ANGLE else 0},"
                         f"{r['gx'] / LSB_PER_DPS:.3f},{r['gy'] / LSB_PER_DPS:.3f},"
                         f"{r['gz'] / LSB_PER_DPS:.3f},"
                         f"{r['fx'] / LSB_PER_DPS:.3f},{r['fy'] / LSB_PER_DPS:.3f},"
                         f"{r['fz'] / LSB_PER_DPS:.3f},"
-                        f"{r['m1']},{r['m2']},{r['m3']},{r['m4']}\n")
+                        f"{r['m1']},{r['m2']},{r['m3']},{r['m4']}"
+                        + "".join(f",{r[c]:g}" for c in extra) + "\n")
         print(f"\n  wrote {args.csv}")
 
 

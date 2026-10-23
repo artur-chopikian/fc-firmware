@@ -4,9 +4,9 @@
 
 #include "usbd_cdc_if.h"
 
-// 8 KB survives ~130 ms of a silent host at the 64 kB/s the blackbox will produce.
+// 16 KB survives ~130 ms of a silent host at the blackbox's 128 kB/s.
 // A power of two so the wrap is a mask, not a division.
-#define RING_SIZE 8192u
+#define RING_SIZE 16384u
 #define RING_MASK (RING_SIZE - 1u)
 
 // One transfer at a time. The stack splits this into 64-byte packets itself and

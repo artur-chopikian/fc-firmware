@@ -9,11 +9,15 @@ void pid_init(struct pid *pid, float kp, float ki, float kd, float d_alpha, floa
     pid->d_rate_f = 0.0f;
     pid->integral = 0.0f;
     pid->i_limit = i_limit;
+    pid->p_term = 0.0f;
+    pid->d_term = 0.0f;
 }
 
 void pid_reset(struct pid *pid) {
     pid->integral = 0.0f;
     pid->d_rate_f = 0.0f;
+    pid->p_term = 0.0f;
+    pid->d_term = 0.0f;
 }
 
 float pid_update(struct pid *pid, float setpoint, float measurement, float dt) {
@@ -36,5 +40,7 @@ float pid_update(struct pid *pid, float setpoint, float measurement, float dt) {
         pid->integral = -pid->i_limit;
     }
 
+    pid->p_term = p;
+    pid->d_term = d;
     return p + pid->integral + d;
 }

@@ -2,14 +2,13 @@
 
 #include "blackbox.h"
 #include "usb_tx.h"
-#include <math.h>
 
 // A capture always begins mid-record, because the terminal is attached at an
 // arbitrary moment. The decoder hunts for this pattern to find the first boundary,
 // so it has to open the record, not close it. 0xA5 cannot appear in ASCII, which is
 // what keeps it apart from the once-a-second telemetry line sharing the stream.
 #define BLACKBOX_MAGIC 0xA5C3u
-#define BLACKBOX_VER   1u
+#define BLACKBOX_VER   2u // 2: setpoint, P/I/D, throttle and attitude added
 
 // Wider than the record's 16-bit field on purpose: the telemetry line reports this
 // one, and a counter that wrapped every 33 s would be useless to read.
@@ -28,36 +27,62 @@ typedef struct __attribute__((packed)) {
     int16_t gx, gy, gz; // raw gyro, sensor LSB: 16.4 per deg/s at +-2000 dps
     int16_t fx, fy, fz; // after the low-pass, same units
     uint16_t m1, m2, m3, m4;
+    int16_t sp[3];      // setpoint, deg/s x 10
+    int16_t p[3];       // PID terms on the mixer's scale, x 10000
+    int16_t i[3];
+    int16_t d[3];
+    int16_t thr;        // throttle 0..1, x 10000
+    int16_t roll, pitch; // attitude, deg x 100
+    uint16_t spare2;
 } blackbox_record_t;
 
-_Static_assert(sizeof(blackbox_record_t) == 32, "record layout changed");
+_Static_assert(sizeof(blackbox_record_t) == 64, "record layout changed");
 
-void blackbox_log(const uint32_t ticks, const uint8_t flags,
-                  const int16_t raw[3], const float filt[3],
-                  const uint16_t motors[4]) {
+// Clamped: a float past the int16 range converts to an undefined value, and a P term at
+// full gyro scale can reach it. A pinned 32767 in the log is readable.
+// Rounded, not truncated: a bare cast turns 12.9 into 12 and -12.9 into -12, biasing the
+// two directions differently. Not lrintf: here it is a ~30-instruction library call.
+static int16_t to_i16(const float v) {
+    if (v >= 32767.0f) {
+        return 32767;
+    }
+    if (v <= -32768.0f) {
+        return -32768;
+    }
+    return (int16_t) (v >= 0.0f ? v + 0.5f : v - 0.5f);
+}
+
+void blackbox_log(const struct blackbox_frame *f) {
     // Zeroed first: every field is assigned below, but a field added later and
     // forgotten would otherwise ship whatever was on the stack.
     blackbox_record_t log = {};
 
     log.magic = BLACKBOX_MAGIC;
     log.ver = BLACKBOX_VER;
-    log.flags = flags;
+    log.flags = f->flags;
     log.seq = seq; // truncated to 16 bits; the decoder only ever compares neighbours
     seq++;
     log.spare = 0;
-    log.ticks = ticks;
-    log.gx = raw[0];
-    log.gy = raw[1];
-    log.gz = raw[2];
-    // Round, do not truncate: a cast would turn 12.9 into 12 and -12.9 into -12,
-    // biasing the two directions differently. lrintf is one FPU instruction here.
-    log.fx = (int16_t) lrintf(filt[0]);
-    log.fy = (int16_t) lrintf(filt[1]);
-    log.fz = (int16_t) lrintf(filt[2]);
-    log.m1 = motors[0];
-    log.m2 = motors[1];
-    log.m3 = motors[2];
-    log.m4 = motors[3];
+    log.ticks = f->ticks;
+    log.gx = f->raw[0];
+    log.gy = f->raw[1];
+    log.gz = f->raw[2];
+    log.fx = to_i16(f->filt[0]);
+    log.fy = to_i16(f->filt[1]);
+    log.fz = to_i16(f->filt[2]);
+    log.m1 = f->motors[0];
+    log.m2 = f->motors[1];
+    log.m3 = f->motors[2];
+    log.m4 = f->motors[3];
+    for (int k = 0; k < 3; k++) {
+        log.sp[k] = to_i16(f->setpoint[k] * 10.0f);
+        log.p[k] = to_i16(f->p[k] * 10000.0f);
+        log.i[k] = to_i16(f->i[k] * 10000.0f);
+        log.d[k] = to_i16(f->d[k] * 10000.0f);
+    }
+    log.thr = to_i16(f->throttle * 10000.0f);
+    log.roll = to_i16(f->roll * 100.0f);
+    log.pitch = to_i16(f->pitch * 100.0f);
 
     // usb_tx_write copies, so this local can die on return - and it takes the record
     // whole or not at all, which is why a dropped record never splits one in the file.
