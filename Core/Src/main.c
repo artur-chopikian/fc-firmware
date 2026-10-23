@@ -94,6 +94,13 @@ static const float I_LIMIT = 0.25f;         // ATC_RAT_xxx_IMAX 0.5, on our scal
 // Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
 // for both until they are split. 0.05 felt weak on the bench.
 static const float MOTOR_IDLE = 0.07f;
+// Rig mode, on until free flight: the gimbal is not built for full thrust. Hover on this
+// aircraft was ~1370 us in ArduPilot's logs (RCOU, log_9/10/12), 0.32 on our scale.
+static const int RIG_MODE = 1;
+static const float RIG_THROTTLE_MAX = 0.40f; // full stick, a little over hover
+// Per motor, after the mixer: capping throttle alone is not enough, I can add 0.25 an axis.
+// 1581 us, 100 over the highest single motor in those hovers.
+static const float RIG_MOTOR_MAX = 0.55f;
 
 static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop only
 
@@ -334,6 +341,9 @@ int main(void)
             setpoint[1] = -stick(1) * RATE_RP_MAX;
             setpoint[2] = stick(3) * RATE_Y_MAX;
             throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
+            if (RIG_MODE) {
+                throttle *= RIG_THROTTLE_MAX; // the whole stick travel stays useful
+            }
 
             // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
             if (!link_ok) {
@@ -364,6 +374,13 @@ int main(void)
             if (arming_is_armed()) {
                 float out[4];
                 mixer_mix(throttle, correction[0], correction[1], correction[2], out);
+                if (RIG_MODE) {
+                    for (int i = 0; i < 4; i++) {
+                        if (out[i] > RIG_MOTOR_MAX) {
+                            out[i] = RIG_MOTOR_MAX;
+                        }
+                    }
+                }
                 motors_set(
                     (uint16_t) (1000.0f + (MOTOR_IDLE + out[0] * (1.0f - MOTOR_IDLE)) * 1000.0f),
                     (uint16_t) (1000.0f + (MOTOR_IDLE + out[1] * (1.0f - MOTOR_IDLE)) * 1000.0f),
