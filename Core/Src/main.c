@@ -72,6 +72,7 @@ static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placehold
 static const float GYRO_RAD_PER_LSB = (1.0f / 16.4f) * (3.14159265f / 180.0f);
 static const float ACCEL_MS2_PER_LSB = 9.80665f / 2048.0f;
 static const float LOOP_DT = 0.0005f; // TIM6 period, s
+static const float RAD_TO_DEG = 57.29578f;
 
 static struct attitude att; // written and read by the loop only
 static uint32_t att_tick;   // tick of the last sample the filter got
@@ -101,11 +102,11 @@ static const float ANGLE_P = 4.5f;          // deg/s per deg of error, ATC_ANG_R
 static const float MOTOR_IDLE = 0.07f;
 // Rig mode, on until free flight: the gimbal is not built for full thrust. Hover on this
 // aircraft was ~1370 us in ArduPilot's logs (RCOU, log_9/10/12), 0.32 on our scale.
-static const int RIG_MODE = 1;
-static const float RIG_THROTTLE_MAX = 0.40f; // full stick, a little over hover
+#define RIG_MODE 1
+static const float THROTTLE_MAX = RIG_MODE ? 0.40f : 1.0f; // full stick, a little over hover
 // Per motor, after the mixer: capping throttle alone is not enough, I can add 0.25 an axis.
-// 1581 us, 100 over the highest single motor in those hovers.
-static const float RIG_MOTOR_MAX = 0.55f;
+// 0.55 is 1581 us, 100 over the highest single motor in those hovers.
+static const float MOTOR_MAX = RIG_MODE ? 0.55f : 1.0f;
 
 static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop only
 
@@ -345,23 +346,19 @@ int main(void)
             // the minus (ArduPilot had RC2_REVERSED = 1 for the same reason).
             // No link reads 880 us on every channel, so it falls to acro - where the
             // setpoints are zeroed below anyway.
+            // In angle mode the error is in Euler angles and the setpoint a body rate: the
+            // same thing near level, and within 30 deg close enough for one P term.
             angle_mode = crsf_to_us(crsf_channel(MODE_CH)) > 1500;
-            if (angle_mode) {
-                // The error is in Euler angles, the setpoint a body rate: the same thing
-                // near level, and within 30 deg close enough for one P term.
-                setpoint[0] = angle_to_rate(stick(0) * ANGLE_MAX, att.roll * 57.29578f,
-                                            ANGLE_P, RATE_RP_MAX);
-                setpoint[1] = angle_to_rate(-stick(1) * ANGLE_MAX, att.pitch * 57.29578f,
-                                            ANGLE_P, RATE_RP_MAX);
-            } else {
-                setpoint[0] = stick(0) * RATE_RP_MAX;
-                setpoint[1] = -stick(1) * RATE_RP_MAX;
+            const float rp_stick[2] = {stick(0), -stick(1)};
+            const float rp_angle[2] = {att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG};
+            for (int i = 0; i < 2; i++) {
+                setpoint[i] = angle_mode
+                    ? angle_to_rate(rp_stick[i] * ANGLE_MAX, rp_angle[i], ANGLE_P, RATE_RP_MAX)
+                    : rp_stick[i] * RATE_RP_MAX;
             }
             setpoint[2] = stick(3) * RATE_Y_MAX;
-            throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
-            if (RIG_MODE) {
-                throttle *= RIG_THROTTLE_MAX; // the whole stick travel stays useful
-            }
+            // Scaled, not clipped, so the whole stick travel stays useful on the rig
+            throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f * THROTTLE_MAX;
 
             // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
             if (!link_ok) {
@@ -391,40 +388,41 @@ int main(void)
             // Throttle and corrections through the mixer, 0..1 per motor, onto idle..full
             if (arming_is_armed()) {
                 float out[4];
-                mixer_mix(throttle, correction[0], correction[1], correction[2], out);
-                if (RIG_MODE) {
-                    for (int i = 0; i < 4; i++) {
-                        if (out[i] > RIG_MOTOR_MAX) {
-                            out[i] = RIG_MOTOR_MAX;
-                        }
-                    }
+                mixer_mix(throttle, correction[0], correction[1], correction[2], MOTOR_MAX, out);
+                uint16_t us[4];
+                for (int i = 0; i < 4; i++) {
+                    us[i] = (uint16_t) (1000.0f + (MOTOR_IDLE + out[i] * (1.0f - MOTOR_IDLE)) * 1000.0f);
                 }
-                motors_set(
-                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[0] * (1.0f - MOTOR_IDLE)) * 1000.0f),
-                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[1] * (1.0f - MOTOR_IDLE)) * 1000.0f),
-                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[2] * (1.0f - MOTOR_IDLE)) * 1000.0f),
-                    (uint16_t) (1000.0f + (MOTOR_IDLE + out[3] * (1.0f - MOTOR_IDLE)) * 1000.0f)
-                );
+                motors_set(us[0], us[1], us[2], us[3]);
             } else {
                 motors_stop();
             }
 
             // Logged after the motors are written: this is the outcome of the
             // cycle, not a halfway state the aircraft never actually had.
-            const int16_t raw[3]  = {s.x, s.y, s.z};
-            const float   filt[3] = {gx_f, gy_f, gz_f};
-            const uint8_t flags   = (arming_is_armed() ? BLACKBOX_FLAG_ARMED : 0u)
-                                  | (link_ok ? BLACKBOX_FLAG_LINK : 0u)
-                                  | (angle_mode ? BLACKBOX_FLAG_ANGLE : 0u);
-
-            uint16_t mot[4];
-            motors_get(mot); // what the timers got, clamping included
-
             // Armed only, as Betaflight does: ungated, the ring fills 0.13 s after
             // boot and everything is discarded until a reader shows up.
             if (arming_is_armed()) {
                 const struct pid *const pids[3] = {&pid_roll, &pid_pitch, &pid_yaw};
-                blackbox_log(ticks, flags, raw, filt, mot, setpoint, pids, throttle, &att);
+                struct blackbox_frame f = {
+                    .ticks = ticks,
+                    .flags = BLACKBOX_FLAG_ARMED
+                             | (link_ok ? BLACKBOX_FLAG_LINK : 0u)
+                             | (angle_mode ? BLACKBOX_FLAG_ANGLE : 0u),
+                    .raw = {s.x, s.y, s.z},
+                    .filt = {gx_f, gy_f, gz_f},
+                    .throttle = throttle,
+                    .roll = rp_angle[0],
+                    .pitch = rp_angle[1],
+                };
+                motors_get(f.motors); // what the timers got, clamping included
+                for (int i = 0; i < 3; i++) {
+                    f.setpoint[i] = setpoint[i];
+                    f.p[i] = pids[i]->p_term;
+                    f.i[i] = pids[i]->integral;
+                    f.d[i] = pids[i]->d_term;
+                }
+                blackbox_log(&f);
             }
 
             HAL_IWDG_Refresh(&hiwdg1);
@@ -447,17 +445,24 @@ int main(void)
             frames_before = frames;
             // One line, short enough for a terminal: state, attitude, rate loop, motors, health.
             // jit is the spread of the TIM6 period in us (cycles at 240 MHz).
-            const int len = snprintf(text, sizeof text,
+            int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
                                      "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
-                                     att.roll * 57.29578f, att.pitch * 57.29578f,
+                                     att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
                                      correction[0], correction[1], correction[2],
                                      mot_now[0], mot_now[1], mot_now[2], mot_now[3],
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
                                      (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog);
+            // snprintf returns the length it wanted, not what fits: a cut line must not
+            // send the bytes past the end of text.
+            if (len < 0) {
+                len = 0;
+            } else if (len >= (int) sizeof text) {
+                len = (int) sizeof text - 1;
+            }
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
         }
 

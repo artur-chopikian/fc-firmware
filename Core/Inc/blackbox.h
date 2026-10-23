@@ -3,9 +3,6 @@
 
 #include <stdint.h>
 
-#include "attitude.h"
-#include "pid.h"
-
 // One 64-byte binary record per control cycle, out over usb_tx: 2 kHz, 128 kB/s.
 // Text is not an option in a 500 us budget - snprintf alone would eat it. Numbers
 // go out in the sensor's own units and tools/blackbox_decode.py converts them.
@@ -18,12 +15,21 @@
 #define BLACKBOX_FLAG_LINK  (1u << 1)
 #define BLACKBOX_FLAG_ANGLE (1u << 2)
 
-// setpoint in deg/s and pids[] in roll, pitch, yaw order, as the loop just used them.
-void blackbox_log(uint32_t ticks, uint8_t flags,
-                  const int16_t raw[3], const float filt[3],
-                  const uint16_t motors[4],
-                  const float setpoint[3], const struct pid *const pids[3],
-                  float throttle, const struct attitude *att);
+// One cycle as the loop saw it, in plain units; blackbox.c only scales and packs it.
+// Axes are roll, pitch, yaw.
+struct blackbox_frame {
+    uint32_t ticks;
+    uint8_t flags;          // BLACKBOX_FLAG_*
+    int16_t raw[3];         // gyro, sensor LSB
+    float filt[3];          // gyro after the low-pass, sensor LSB
+    uint16_t motors[4];     // us, as the timers got them
+    float setpoint[3];      // deg/s
+    float p[3], i[3], d[3]; // PID terms, on the mixer's scale
+    float throttle;         // 0..1
+    float roll, pitch;      // deg
+};
+
+void blackbox_log(const struct blackbox_frame *f);
 
 uint32_t blackbox_seq(void);
 

@@ -2,7 +2,6 @@
 
 #include "blackbox.h"
 #include "usb_tx.h"
-#include <math.h>
 
 // A capture always begins mid-record, because the terminal is attached at an
 // arbitrary moment. The decoder hunts for this pattern to find the first boundary,
@@ -39,8 +38,10 @@ typedef struct __attribute__((packed)) {
 
 _Static_assert(sizeof(blackbox_record_t) == 64, "record layout changed");
 
-// Rounded and clamped: a float past the int16 range converts to an undefined value,
-// and a P term at full gyro scale can reach it. A pinned 32767 in the log is readable.
+// Clamped: a float past the int16 range converts to an undefined value, and a P term at
+// full gyro scale can reach it. A pinned 32767 in the log is readable.
+// Rounded, not truncated: a bare cast turns 12.9 into 12 and -12.9 into -12, biasing the
+// two directions differently. Not lrintf: here it is a ~30-instruction library call.
 static int16_t to_i16(const float v) {
     if (v >= 32767.0f) {
         return 32767;
@@ -48,47 +49,40 @@ static int16_t to_i16(const float v) {
     if (v <= -32768.0f) {
         return -32768;
     }
-    return (int16_t) lrintf(v);
+    return (int16_t) (v >= 0.0f ? v + 0.5f : v - 0.5f);
 }
 
-void blackbox_log(const uint32_t ticks, const uint8_t flags,
-                  const int16_t raw[3], const float filt[3],
-                  const uint16_t motors[4],
-                  const float setpoint[3], const struct pid *const pids[3],
-                  const float throttle, const struct attitude *att) {
+void blackbox_log(const struct blackbox_frame *f) {
     // Zeroed first: every field is assigned below, but a field added later and
     // forgotten would otherwise ship whatever was on the stack.
     blackbox_record_t log = {};
 
     log.magic = BLACKBOX_MAGIC;
     log.ver = BLACKBOX_VER;
-    log.flags = flags;
+    log.flags = f->flags;
     log.seq = seq; // truncated to 16 bits; the decoder only ever compares neighbours
     seq++;
     log.spare = 0;
-    log.ticks = ticks;
-    log.gx = raw[0];
-    log.gy = raw[1];
-    log.gz = raw[2];
-    // Round, do not truncate: a cast would turn 12.9 into 12 and -12.9 into -12,
-    // biasing the two directions differently. lrintf is one FPU instruction here.
-    log.fx = (int16_t) lrintf(filt[0]);
-    log.fy = (int16_t) lrintf(filt[1]);
-    log.fz = (int16_t) lrintf(filt[2]);
-    log.m1 = motors[0];
-    log.m2 = motors[1];
-    log.m3 = motors[2];
-    log.m4 = motors[3];
+    log.ticks = f->ticks;
+    log.gx = f->raw[0];
+    log.gy = f->raw[1];
+    log.gz = f->raw[2];
+    log.fx = to_i16(f->filt[0]);
+    log.fy = to_i16(f->filt[1]);
+    log.fz = to_i16(f->filt[2]);
+    log.m1 = f->motors[0];
+    log.m2 = f->motors[1];
+    log.m3 = f->motors[2];
+    log.m4 = f->motors[3];
     for (int k = 0; k < 3; k++) {
-        log.sp[k] = to_i16(setpoint[k] * 10.0f);
-        log.p[k] = to_i16(pids[k]->p_term * 10000.0f);
-        log.i[k] = to_i16(pids[k]->integral * 10000.0f);
-        log.d[k] = to_i16(pids[k]->d_term * 10000.0f);
+        log.sp[k] = to_i16(f->setpoint[k] * 10.0f);
+        log.p[k] = to_i16(f->p[k] * 10000.0f);
+        log.i[k] = to_i16(f->i[k] * 10000.0f);
+        log.d[k] = to_i16(f->d[k] * 10000.0f);
     }
-    log.thr = to_i16(throttle * 10000.0f);
-    log.roll = to_i16(att->roll * 5729.578f);  // rad to deg x 100
-    log.pitch = to_i16(att->pitch * 5729.578f);
-    log.spare2 = 0;
+    log.thr = to_i16(f->throttle * 10000.0f);
+    log.roll = to_i16(f->roll * 100.0f);
+    log.pitch = to_i16(f->pitch * 100.0f);
 
     // usb_tx_write copies, so this local can die on return - and it takes the record
     // whole or not at all, which is why a dropped record never splits one in the file.

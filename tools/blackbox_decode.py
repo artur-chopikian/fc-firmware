@@ -28,15 +28,24 @@ MAGIC = 0xA5C3
 # Must match blackbox.c. Little-endian, packed. The version byte follows the magic,
 # so it picks the layout before anything else is read.
 #   magic ver flags seq spare ticks  gx gy gz  fx fy fz  m1 m2 m3 m4
-#   v2 adds: sp[3] p[3] i[3] d[3] thr roll pitch spare2
+V1_FMT = "<HBBHHI3h3h4H"
+
+# What v2 appends, in record order: name, count, scale. A count of 3 is one per axis,
+# named _r, _p, _y. Followed by a uint16 spare.
+V2_FIELDS = [("sp", 3, 10), ("p", 3, 1e4), ("i", 3, 1e4), ("d", 3, 1e4),
+             ("thr", 1, 1e4), ("roll", 1, 100), ("pitch", 1, 100)]
+V2_EXTRA = [(f"{name}_{ax}" if n == 3 else name, scale)
+            for name, n, scale in V2_FIELDS for ax in ("rpy" if n == 3 else "-")]
+V2_COLS = [col for col, _ in V2_EXTRA]
+
 RECS = {
-    1: struct.Struct("<HBBHHI3h3h4H"),
-    2: struct.Struct("<HBBHHI3h3h4H3h3h3h3hhhhH"),
+    1: struct.Struct(V1_FMT),
+    2: struct.Struct(V1_FMT + f"{len(V2_EXTRA)}hH"),
 }
+EXTRA = {1: [], 2: V2_EXTRA}  # fields past the v1 ones, per version
 assert RECS[1].size == 32 and RECS[2].size == 64
 SIZE = min(r.size for r in RECS.values())
-
-V2_COLS = [f"{t}_{ax}" for ax in "rpy" for t in ("sp", "p", "i", "d")] + ["thr", "roll", "pitch"]
+V1_LEN = len(RECS[1].unpack(bytes(RECS[1].size)))
 
 FLAG_ARMED = 1 << 0
 FLAG_LINK = 1 << 1
@@ -63,15 +72,8 @@ def decode(data):
                 "fx": f[9], "fy": f[10], "fz": f[11],
                 "m1": f[12], "m2": f[13], "m3": f[14], "m4": f[15],
             }
-            if f[1] >= 2:
-                for k, ax in enumerate("rpy"):
-                    r[f"sp_{ax}"] = f[16 + k] / 10.0
-                    r[f"p_{ax}"] = f[19 + k] / 10000.0
-                    r[f"i_{ax}"] = f[22 + k] / 10000.0
-                    r[f"d_{ax}"] = f[25 + k] / 10000.0
-                r["thr"] = f[28] / 10000.0
-                r["roll"] = f[29] / 100.0
-                r["pitch"] = f[30] / 100.0
+            for (col, scale), v in zip(EXTRA[f[1]], f[V1_LEN:]):
+                r[col] = v / scale
             yield ("rec", r)
             i += rec.size
             continue
@@ -164,16 +166,11 @@ def main():
         print(f"  {axis}  min {min(v):8.1f}  max {max(v):8.1f}  mean {mean:7.2f}  deg/s")
     m = [max(r[f"m{k}"] for r in recs) for k in (1, 2, 3, 4)]
     print(f"  motors max   {m}  us")
-    v2 = [r for r in recs if r["ver"] >= 2]
-    if v2:
-        for ax in "rpy":
-            for term in ("sp", "p", "i", "d"):
-                v = [r[f"{term}_{ax}"] for r in v2]
-                print(f"  {term}_{ax:<2} min {min(v):9.4f}  max {max(v):9.4f}", end="")
-            print()
-        print(f"  thr  {min(r['thr'] for r in v2):.3f}..{max(r['thr'] for r in v2):.3f}   "
-              f"roll {min(r['roll'] for r in v2):+.1f}..{max(r['roll'] for r in v2):+.1f}   "
-              f"pitch {min(r['pitch'] for r in v2):+.1f}..{max(r['pitch'] for r in v2):+.1f} deg")
+    v2 = [r for r in recs if r["ver"] == 2]
+    for k, col in enumerate(V2_COLS if v2 else []):
+        v = [r[col] for r in v2]
+        end = "\n" if k % 3 == 2 or k == len(V2_COLS) - 1 else ""
+        print(f"  {col:<6} {min(v):9.4f} .. {max(v):9.4f}", end=end)
 
     if texts:
         print("\n  telemetry lines picked out of the same stream:")
@@ -192,7 +189,7 @@ def main():
     if args.csv:
         with open(args.csv, "w") as f:
             # v2 columns only when every record has them: a mixed capture stays rectangular
-            extra = V2_COLS if all(r["ver"] >= 2 for r in recs) else []
+            extra = V2_COLS if all(r["ver"] == 2 for r in recs) else []
             f.write("t_s,seq,ticks,armed,link,angle,gx_dps,gy_dps,gz_dps,"
                     "fx_dps,fy_dps,fz_dps,m1,m2,m3,m4"
                     + "".join("," + c for c in extra) + "\n")

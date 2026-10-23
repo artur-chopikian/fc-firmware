@@ -16,7 +16,8 @@
 
 // throttle: 0 (stopped) to 1 (full).
 // roll, pitch, yaw: corrections from the rate PID, same scale as throttle.
-// out[0..3]: M1..M4, each 0 to 1.
-void mixer_mix(float throttle, float roll, float pitch, float yaw, float out[4]);
+// max_out: the ceiling for every motor, 1 for full; lower on the rig.
+// out[0..3]: M1..M4, each 0 to max_out.
+void mixer_mix(float throttle, float roll, float pitch, float yaw, float max_out, float out[4]);
 
 #endif
