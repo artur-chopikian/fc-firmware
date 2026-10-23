@@ -387,7 +387,8 @@ int main(void)
             // Armed only, as Betaflight does: ungated, the ring fills 0.13 s after
             // boot and everything is discarded until a reader shows up.
             if (arming_is_armed()) {
-                blackbox_log(ticks, flags, raw, filt, mot);
+                const struct pid *const pids[3] = {&pid_roll, &pid_pitch, &pid_yaw};
+                blackbox_log(ticks, flags, raw, filt, mot, setpoint, pids, throttle, &att);
             }
 
             HAL_IWDG_Refresh(&hiwdg1);
