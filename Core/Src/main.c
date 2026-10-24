@@ -40,6 +40,7 @@
 #include "pid.h"
 #include "mixer.h"
 #include "angle.h"
+#include "sdcard.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -139,6 +140,7 @@ static uint32_t link_lost; // times the link dropped since boot
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 
 static uint8_t reset_by_watchdog;
+static uint8_t sd_result; // FRESULT of the boot-time card test, 0 is FR_OK
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -266,6 +268,8 @@ int main(void)
     reset_by_watchdog = __HAL_RCC_GET_FLAG(RCC_FLAG_IWDG1RST) != 0;
     __HAL_RCC_CLEAR_RESET_FLAGS();
 
+  // Before the loop and the watchdog start: the test blocks, and no card is not an error
+  sd_result = sdcard_write_test();
   imu_init();
   attitude_init(&att);
   //                     kp                   ki                   kd                    d filter      I limit
@@ -448,14 +452,14 @@ int main(void)
             int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
-                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
+                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u sd=%u\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
                                      correction[0], correction[1], correction[2],
                                      mot_now[0], mot_now[1], mot_now[2], mot_now[3],
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
-                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog);
+                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog, sd_result);
             // snprintf returns the length it wanted, not what fits: a cut line must not
             // send the bytes past the end of text.
             if (len < 0) {
@@ -506,7 +510,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLM = 4;
   RCC_OscInitStruct.PLL.PLLN = 480;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 2;
+  RCC_OscInitStruct.PLL.PLLQ = 12;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_1;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;

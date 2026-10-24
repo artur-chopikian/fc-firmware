@@ -55,6 +55,10 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/pid.c
         Core/Inc/angle.h
         Core/Src/angle.c
+        Core/Inc/sdcard.h
+        Core/Src/sdcard.c
+        lib/fatfs/ff.c
+        lib/fatfs/option/unicode.c
 )
 
 # Add STM32CubeMX generated sources
@@ -73,6 +77,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    lib/fatfs
 )
 
 # Add project symbols (macros)
