@@ -57,6 +57,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/angle.c
         Core/Inc/sdcard.h
         Core/Src/sdcard.c
+        Core/Inc/sdlog.h
+        Core/Src/sdlog.c
         lib/fatfs/ff.c
         lib/fatfs/option/unicode.c
 )

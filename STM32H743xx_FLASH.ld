@@ -239,6 +239,14 @@ SECTIONS
     . = ALIGN(4);
   } >RAM_D2
 
+  /* SDMMC1's internal DMA reaches AXI SRAM but not DTCMRAM (ArduPilot's STM32H743xx.py RAM_MAP) */
+  .sdmmc_buffer (NOLOAD) :
+  {
+    . = ALIGN(32);
+    *(.sdmmc_buffer)
+    . = ALIGN(4);
+  } >RAM
+
   ._user_heap_stack (NOLOAD) :
   {
     . = ALIGN(8);

@@ -10,7 +10,7 @@
 #define _USE_FIND       0
 #define _USE_MKFS       0       // the card is formatted on the Mac, never by the FC
 #define _USE_FASTSEEK   0
-#define _USE_EXPAND     0
+#define _USE_EXPAND     1       // f_expand: the log file gets one contiguous region
 #define _USE_CHMOD      0
 #define _USE_LABEL      0
 #define _USE_FORWARD    0

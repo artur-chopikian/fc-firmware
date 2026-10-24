@@ -1,6 +1,5 @@
 #include "sdcard.h"
 
-#include <stdio.h>
 #include "main.h"
 #include "sdmmc.h"
 #include "ff.h"
@@ -11,6 +10,13 @@
 #define TRANSFER_TIMEOUT_MS 1000u
 
 static DSTATUS status = STA_NOINIT;
+
+static volatile uint8_t dma_done;   // set by the interrupt when a write has reached the card
+static volatile uint8_t dma_failed; // set by the interrupt on any transfer error
+static uint8_t writing;             // a write was started and its end not yet seen
+static uint8_t failed;
+static uint32_t done_ms;            // when the last write reached the card
+static volatile uint32_t irq_max_cycles;
 
 // The same settings as MX_SDMMC1_SD_Init() in sdmmc.c, which cannot be called: on any
 // failure it ends in Error_Handler(), which hangs. Keep the two in step with the .ioc.
@@ -23,14 +29,20 @@ static int card_init(void) {
     // interrupt holds the CPU, instead of ending the transfer in an underrun.
     hsd1.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
     hsd1.Init.ClockDiv = 2; // 80 MHz / (2 * 2) = 20 MHz, under the 25 MHz of default speed
-    return HAL_SD_Init(&hsd1) == HAL_OK;
+    if (HAL_SD_Init(&hsd1) != HAL_OK) {
+        return 0;
+    }
+    // Only DMA writes use it. Lowest of ours: under the gyro (1), CRSF (2) and USB (3).
+    HAL_NVIC_SetPriority(SDMMC1_IRQn, 4, 0);
+    HAL_NVIC_EnableIRQ(SDMMC1_IRQn);
+    return 1;
 }
 
-// After a write the card stays busy while it programs its flash
-static int wait_ready(void) {
+// After a write or an erase the card stays busy while it programs its flash
+static int wait_ready(uint32_t timeout_ms) {
     const uint32_t start = HAL_GetTick();
     while (HAL_SD_GetCardState(&hsd1) != HAL_SD_CARD_TRANSFER) {
-        if (HAL_GetTick() - start >= TRANSFER_TIMEOUT_MS) {
+        if (HAL_GetTick() - start >= timeout_ms) {
             return 0;
         }
     }
@@ -61,7 +73,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, DWORD sector, UINT count) {
     if (HAL_SD_ReadBlocks(&hsd1, buff, sector, count, TRANSFER_TIMEOUT_MS) != HAL_OK) {
         return RES_ERROR;
     }
-    return wait_ready() ? RES_OK : RES_ERROR;
+    return wait_ready(TRANSFER_TIMEOUT_MS) ? RES_OK : RES_ERROR;
 }
 
 DRESULT disk_write(BYTE pdrv, const BYTE *buff, DWORD sector, UINT count) {
@@ -75,7 +87,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, DWORD sector, UINT count) {
     if (HAL_SD_WriteBlocks(&hsd1, (uint8_t *) buff, sector, count, TRANSFER_TIMEOUT_MS) != HAL_OK) {
         return RES_ERROR;
     }
-    return wait_ready() ? RES_OK : RES_ERROR;
+    return wait_ready(TRANSFER_TIMEOUT_MS) ? RES_OK : RES_ERROR;
 }
 
 DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
@@ -105,63 +117,78 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
     }
 }
 
-// --- The boot-time test
+// --- Erase, at boot
 
-// The SD status carries the speed class as a code, not as the number on the label
-static unsigned speed_class(uint8_t code) {
-    static const uint8_t classes[] = {0, 2, 4, 6, 10};
-    return code < sizeof classes ? classes[code] : 0;
+int sdcard_erase(uint32_t first, uint32_t last) {
+    if ((status & STA_NOINIT) || HAL_SD_Erase(&hsd1, first, last) != HAL_OK) {
+        return 0;
+    }
+    return wait_ready(SDMMC_MAXERASETIMEOUT); // HAL's own bound for an erase, 63 s
 }
 
-// What the card says about itself, and the clock and bus width SDMMC1 really runs at
-static int describe_card(char *text, size_t size) {
-    HAL_SD_CardInfoTypeDef info;
-    HAL_SD_CardStatusTypeDef card;
-    HAL_SD_GetCardInfo(&hsd1, &info);
-    if (HAL_SD_GetCardStatus(&hsd1, &card) != HAL_OK) {
-        return -1;
-    }
-    const uint32_t clkdiv = SDMMC1->CLKCR & SDMMC_CLKCR_CLKDIV;
-    const uint32_t kernel_hz = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_SDMMC);
-    const int wide = (SDMMC1->CLKCR & SDMMC_CLKCR_WIDBUS) == SDMMC_BUS_WIDE_4B;
-    const uint32_t mib = (uint32_t) ((uint64_t) info.LogBlockNbr * info.LogBlockSize >> 20);
+// --- DMA writes, from the loop
 
-    return snprintf(text, size,
-                    "fc-firmware SD card test\r\n"
-                    "type     %s\r\n"
-                    "blocks   %lu x %lu B = %lu MiB\r\n"
-                    "speed    class %u, UHS U%u, video V%u\r\n"
-                    "bus      %u-bit, kernel %lu Hz, CLKDIV %lu\r\n"
-                    "written  %lu ms after boot\r\n",
-                    info.CardType == CARD_SDHC_SDXC ? "SDHC/SDXC" : "SDSC",
-                    info.LogBlockNbr, info.LogBlockSize, mib,
-                    speed_class(card.SpeedClass), card.UhsSpeedGrade, card.VideoSpeedClass,
-                    wide ? 4u : 1u, kernel_hz, clkdiv,
-                    HAL_GetTick());
+int sdcard_write_start(uint32_t sector, const uint8_t *data, uint32_t count) {
+    if (failed || writing) {
+        return 0;
+    }
+    dma_done = 0;
+    // As for disk_write: HAL only reads from the buffer
+    if (HAL_SD_WriteBlocks_DMA(&hsd1, (uint8_t *) data, sector, count) != HAL_OK) {
+        failed = 1;
+        return 0;
+    }
+    writing = 1;
+    return 1;
 }
 
-uint8_t sdcard_write_test(void) {
-    static FATFS fs;
-    static FIL file; // ~550 B with its sector buffer, too big for the stack
-    static char text[256];
+enum sdcard_io sdcard_poll(void) {
+    if (dma_failed) {
+        failed = 1;
+    }
+    if (failed) {
+        return SDCARD_FAILED;
+    }
+    if (writing) {
+        if (!dma_done) {
+            return SDCARD_BUSY;
+        }
+        writing = 0;
+        done_ms = HAL_GetTick();
+    }
+    // The data is in the card's buffer; it accepts the next write once it has programmed it
+    if (HAL_SD_GetCardState(&hsd1) == HAL_SD_CARD_TRANSFER) {
+        return SDCARD_IDLE;
+    }
+    if (HAL_GetTick() - done_ms >= TRANSFER_TIMEOUT_MS) {
+        failed = 1;
+        return SDCARD_FAILED;
+    }
+    return SDCARD_BUSY;
+}
 
-    FRESULT res = f_mount(&fs, "", 1); // 1: mount now, so a missing card shows here
-    if (res != FR_OK) {
-        return res;
+uint32_t sdcard_irq_max_us(void) {
+    return irq_max_cycles / (SystemCoreClock / 1000000u);
+}
+
+// Enabled in card_init(), not in CubeMX: tick it there and this becomes a duplicate.
+// Timed because it preempts the loop: at the end of a multi-block write HAL sends
+// CMD12 from here and waits for the card's answer.
+void SDMMC1_IRQHandler(void) {
+    const uint32_t start = DWT->CYCCNT;
+    HAL_SD_IRQHandler(&hsd1);
+    const uint32_t cycles = DWT->CYCCNT - start;
+    if (cycles > irq_max_cycles) {
+        irq_max_cycles = cycles;
     }
-    const int len = describe_card(text, sizeof text);
-    if (len < 0 || len >= (int) sizeof text) {
-        return FR_DISK_ERR;
-    }
-    res = f_open(&file, "FCTEST.TXT", FA_CREATE_ALWAYS | FA_WRITE);
-    if (res != FR_OK) {
-        return res;
-    }
-    UINT written = 0;
-    res = f_write(&file, text, (UINT) len, &written);
-    if (res == FR_OK && written != (UINT) len) {
-        res = FR_DENIED; // a short write is a full volume, which f_write reports as FR_OK
-    }
-    const FRESULT closed = f_close(&file); // close even after a failed write
-    return res != FR_OK ? res : closed;
+}
+
+void HAL_SD_TxCpltCallback(SD_HandleTypeDef *hsd) {
+    (void) hsd;
+    dma_done = 1;
+}
+
+void HAL_SD_ErrorCallback(SD_HandleTypeDef *hsd) {
+    (void) hsd;
+    dma_failed = 1;
 }
