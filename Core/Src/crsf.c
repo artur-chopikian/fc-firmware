@@ -1,9 +1,11 @@
 #include "crsf.h"
+#include "clamp.h"
 
 #define CRSF_MAX_FRAME 64   // longest CRSF frame; #define because a static const can't size an array in C
 
 static const uint8_t CRSF_SYNC = 0xC8; // address of the flight controller
 static const uint8_t CRSF_TYPE_RC_CHANNELS = 0x16;
+static const uint8_t CRSF_TYPE_BATTERY = 0x08;
 static const uint8_t CRSF_CRC_POLY = 0xD5;
 // Held through, on the last sticks: a short gap in the air must not drop the aircraft.
 // Between Betaflight (holds 300 ms) and ArduPilot here (RC_FS_TIMEOUT = 1 s).
@@ -125,4 +127,19 @@ uint32_t crsf_take_max_gap(void) {
 
 uint16_t crsf_to_us(uint16_t v) {
     return 1500 + 5 * (v - 992) / 8;
+}
+
+// [sync] [len] [0x08] [V × 10] [A × 10] [mAh, 3 bytes] [%] [crc], big-endian, as Betaflight sends it
+void crsf_battery_frame(uint8_t *buf, float volts) {
+    // Clamped first: a float cast to uint16_t outside 0..65535 is undefined, not wrapped
+    const uint16_t dv = (uint16_t) (clampf(volts, 0.0f, 6553.0f) * 10.0f + 0.5f);
+    buf[0] = CRSF_SYNC;
+    buf[1] = CRSF_BATTERY_FRAME_LEN - 2;
+    buf[2] = CRSF_TYPE_BATTERY;
+    buf[3] = dv >> 8;
+    buf[4] = dv & 0xFF;
+    for (int i = 5; i < 11; i++) {
+        buf[i] = 0;
+    }
+    buf[11] = crsf_crc8(&buf[2], CRSF_BATTERY_FRAME_LEN - 3);
 }

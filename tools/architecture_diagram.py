@@ -13,7 +13,7 @@ Plain Python, no dependencies.
 import argparse, math, os
 from html import escape
 
-W, H = 1280, 1252
+W, H = 1280, 1276
 DY = 24  # everything under the boot strip moves down by this, to leave room for the storage branch
 
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -57,14 +57,14 @@ CYCLE = [
     ("Gyro low-pass", "1st order, α 0.24, ~100 Hz"),
     ("Gyro calibration", "1000 samples at boot → bias"),
     ("Attitude", "complementary, gyro + accel"),
-    ("Arming / failsafe", "no link → disarm at once"),
+    ("Arming / failsafe", "no link for 0.5 s → disarm"),
     ("Sticks → setpoints", "ch 8: acro or angle mode"),
     ("Rate PID × 3", "D on gyro, I clamped"),
     ("Mixer", "quad X, rig ceiling 0.55"),
     ("Motor outputs", "1000–2000 µs, idle 0.07"),
     ("Blackbox record", "armed only: blackbox_frame"),
     ("SD log poll", "sdlog_poll(): never waits"),
-    ("Battery", "take last, ~1 Hz LPF, restart"),
+    ("Battery", "~1 Hz LPF; 10 Hz to the radio"),
     ("Watchdog refresh", "HAL_IWDG_Refresh()"),
 ]
 EVERY_PASS = [
@@ -196,7 +196,7 @@ def build(theme):
     add(f'<title id="{root}-title">fc-firmware architecture</title>')
     add(f'<desc id="{root}-desc">Architecture of the flight controller firmware: the boot order, the TIM6 and '
         'USART2 interrupts that capture IMU samples and CRSF channels, the main loop that runs the control cycle '
-        'from gyro filtering to motor outputs, the battery voltage on ADC1, the blackbox records that go to USB and to the SD card, and the '
+        'from gyro filtering to motor outputs, the battery voltage on ADC1 and back to the radio over CRSF, the blackbox records that go to USB and to the SD card, and the '
         'USB storage mode that shows the card to the Mac as a drive.</desc>')
     add(f'<style>{css(p, root)}</style>')
     add('<defs>')
@@ -210,7 +210,7 @@ def build(theme):
     add(f'<g transform="translate(0,{DY})">')
     zone(24, 112, 1232, 824, "FIRMWARE · STM32H743 · 480 MHz")
     zone(24, 948, 1232, 108, "HARDWARE", lx=744, g="hw")
-    zone(356, 1072, 900, 108, "HOST · MAC", g="mac")
+    zone(356, 1072, 900, 132, "HOST · MAC", g="mac")
     add('<rect class="z-irq" x="32" y="128" width="320" height="792" rx="8"/>')
     add('<rect class="z-mode" x="840" y="128" width="412" height="204" rx="8"/>')
     add('<rect class="z-log" x="840" y="356" width="412" height="564" rx="8"/>')
@@ -261,6 +261,9 @@ def build(theme):
     label(376, rc(5) - 15, "LINK AGE")
     arrow(f"M340,{rc(6)} H411")
     label(376, rc(6) - 15, "CHANNELS")
+    # battery -> radio: row 12 back down to the receiver, hopping the PWM line
+    arrow(f"M{ROW_X},{rc(12)} H392 A8,8 0 0,0 376,{rc(12)} H332 Q324,{rc(12)} 324,{rc(12) + 8} V{HW_Y - 1}")
+    label(324, 860, "CRSF BATTERY")
     # loop -> ESCs, loop -> IWDG, down the container's left margin
     arrow(f"M{ROW_X},{rc(9)} H392 Q384,{rc(9)} 384,{rc(9) + 8} V{HW_Y - 1}")
     label(392, 960, "PWM PULSE", side="right")
@@ -298,7 +301,7 @@ def build(theme):
     arrow(f"M616,{MAC_Y + 32} H557")
     # storage mode: the card as a drive, over USB; the Mac copies the logs to the decoder
     arrow(f"M1012,{HW_Y + HW_H} V1060 Q1012,1068 1020,1068 H1144 Q1152,1068 1152,1076 V{MAC_Y - 1}")
-    arrow(f"M1152,{MAC_Y + MAC_H} V1164 Q1152,1172 1144,1172 H722 Q714,1172 714,1164 V{MAC_Y + MAC_H + 1}")
+    arrow(f"M1152,{MAC_Y + MAC_H} V1180 Q1152,1188 1144,1188 H722 Q714,1188 714,1180 V{MAC_Y + MAC_H + 1}")
 
     # ---- nodes
     node(36, 212, 144, 48, "n-store", "IMU sample", ["imu_raw, gyro_ready"])
@@ -355,7 +358,7 @@ def build(theme):
     node(1060, MAC_Y, 184, MAC_H, "b-mac", "fc-firmware SD card", ["drive, storage mode", "copy LOG files off"])
 
     # ---- legend
-    ly = 1204
+    ly = 1228
     add(f'<line class="rule" x1="24" y1="{ly - 14}" x2="{W - 24}" y2="{ly - 14}"/>')
     add(f'<text class="t-col" x="24" y="{ly + 4}">LEGEND</text>')
     x = 108
