@@ -11,8 +11,9 @@
 // region with DMA. Nothing in the loop ever waits for the card; if the card stalls longer
 // than the ring lasts, records are dropped and counted, and the aircraft flies on.
 //
-// The file is the region's full size in the directory. The records end where the erased
-// sectors begin, which tools/blackbox_decode.py finds.
+// While it is written, the file is the region's full size in the directory; the records end
+// where the erased sectors begin, which tools/blackbox_decode.py finds. At the next boot, or
+// in USB storage mode, it is cut to the records.
 
 enum sdlog_state {
     SDLOG_OFF,       // no card, or the boot-time setup failed: see `fresult`
@@ -38,6 +39,13 @@ void sdlog_write(const void *data, uint32_t len);
 
 // Once per loop cycle. `armed` tells it when a session ends, so its tail is written then.
 void sdlog_poll(uint8_t armed);
+
+// Nothing queued and nothing in flight: the log on the card is complete
+int sdlog_idle(void);
+
+// For USB storage mode: mounts the card, cuts the newest log to its records - or deletes it
+// if it was never written - and unmounts. Returns a FatFs FRESULT. Blocking.
+uint8_t sdlog_prepare_for_host(void);
 
 const struct sdlog_status *sdlog_status(void);
 

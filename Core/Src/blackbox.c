@@ -91,6 +91,10 @@ void blackbox_log(const struct blackbox_frame *f) {
     sdlog_write(&log, sizeof log);
 }
 
+int blackbox_is_record(const uint8_t *p) {
+    return (p[0] | (p[1] << 8)) == BLACKBOX_MAGIC; // little-endian, as the record is written
+}
+
 uint32_t blackbox_seq(void) {
     return seq;
 }

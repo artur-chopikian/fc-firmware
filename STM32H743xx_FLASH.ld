@@ -247,6 +247,14 @@ SECTIONS
     . = ALIGN(4);
   } >RAM
 
+  /* Not zeroed by the startup code: survives a software reset (usb_mode.c) */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.noinit)
+    . = ALIGN(4);
+  } >DTCMRAM
+
   ._user_heap_stack (NOLOAD) :
   {
     . = ALIGN(8);

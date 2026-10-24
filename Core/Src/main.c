@@ -22,7 +22,6 @@
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
-#include "usb_device.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -41,6 +40,8 @@
 #include "mixer.h"
 #include "angle.h"
 #include "sdlog.h"
+#include "usb_device.h"
+#include "usb_mode.h"
 #include "sdcard.h"
 /* USER CODE END Includes */
 
@@ -253,13 +254,18 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_USB_DEVICE_Init();
   MX_SPI1_Init();
   MX_TIM6_Init();
   MX_USART2_UART_Init();
   MX_TIM5_Init();
   MX_TIM8_Init();
   /* USER CODE BEGIN 2 */
+  // USB comes up here, not in the generated list: a start asked for by `make sd` brings it
+  // up as a drive and never reaches the loop, the motors or the watchdog
+  if (usb_mode_take_storage_flag()) {
+    usb_mode_run_storage();
+  }
+  MX_USB_DEVICE_Init();
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
@@ -477,6 +483,15 @@ int main(void)
                 len = (int) sizeof text - 1;
             }
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
+        }
+
+        // `make sd`: on the ground only, and once the log is whole on the card
+        if (usb_mode_storage_requested()) {
+            if (arming_is_armed()) {
+                usb_mode_cancel_request();
+            } else if (sdlog_idle()) {
+                usb_mode_reboot_into_storage();
+            }
         }
 
         usb_tx_flush();

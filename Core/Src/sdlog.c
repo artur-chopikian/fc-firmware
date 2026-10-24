@@ -5,6 +5,7 @@
 #include "main.h"
 #include "ff.h"
 #include "sdcard.h"
+#include "blackbox.h"
 
 #define SECTOR 512u
 // 64 KB holds 0.5 s of records at 128 kB/s, past the 250 ms+ a card can stall for
@@ -50,9 +51,10 @@ static uint16_t log_number(const char *name) {
     return n;
 }
 
+static FILINFO info; // holds a 256-byte long name
+
 static FRESULT newest_log(uint16_t *newest) {
     static DIR dir;
-    static FILINFO info; // holds a 256-byte long name
     *newest = 0;
     FRESULT res = f_opendir(&dir, "/");
     if (res != FR_OK) {
@@ -72,10 +74,31 @@ static FRESULT newest_log(uint16_t *newest) {
     return res;
 }
 
-// A log the loop never wrote to is still erased: its first sector all 0x00 or all 0xFF,
-// whichever the card erases to. It is taken again, so boots on the bench do not leave a
-// trail of empty 128 MB files.
-static int never_written(uint16_t n) {
+// One sector of a log into the ring, which is free until logging starts or in storage mode
+static FRESULT read_sector(FIL *file, uint32_t sector, int *erased) {
+    UINT got = 0;
+    FRESULT res = f_lseek(file, (FSIZE_t) sector * SECTOR);
+    if (res == FR_OK) {
+        res = f_read(file, ring, SECTOR, &got);
+    }
+    if (res == FR_OK && got != SECTOR) {
+        res = FR_DISK_ERR;
+    }
+    if (res != FR_OK) {
+        return res;
+    }
+    // All 0x00 or all 0xFF, whichever the card erases to
+    *erased = ring[0] == 0x00 || ring[0] == 0xFF;
+    for (uint32_t i = 1; i < SECTOR && *erased; i++) {
+        *erased = ring[i] == ring[0];
+    }
+    return FR_OK;
+}
+
+// Whether a log has records: the loop always starts at the file's first byte, so that is
+// where the first record is. Anything else - erased, or the old data of a setup cut short
+// by a power loss before the erase - is a file to make again, not a log to keep.
+static int holds_records(uint16_t n) {
     static FIL file;
     char name[13];
     UINT got = 0;
@@ -83,21 +106,71 @@ static int never_written(uint16_t n) {
     if (f_open(&file, name, FA_READ) != FR_OK) {
         return 0;
     }
-    const FRESULT res = f_read(&file, ring, SECTOR, &got); // the ring is free until logging starts
+    const FRESULT res = f_read(&file, ring, SECTOR, &got);
     f_close(&file);
-    if (res != FR_OK || got != SECTOR) {
-        return 0;
-    }
-    for (uint32_t i = 1; i < SECTOR; i++) {
-        if (ring[i] != ring[0]) {
-            return 0;
-        }
-    }
-    return ring[0] == 0x00 || ring[0] == 0xFF;
+    return res == FR_OK && got == SECTOR && blackbox_is_record(ring);
 }
 
+// A finished log is cut to its records: copying 128 MB of erased card over USB would take
+// minutes. The records never hold an erased sector - a session's last one is padded, not
+// left empty - so the first erased sector is found by bisection, in ~18 reads.
+static FRESULT trim(uint16_t n) {
+    static FIL file;
+    char name[13];
+    log_name(name, n);
+    FRESULT res = f_open(&file, name, FA_READ | FA_WRITE);
+    if (res != FR_OK) {
+        return res;
+    }
+    const uint32_t sectors = (uint32_t) (f_size(&file) / SECTOR);
+    uint32_t lo = 0, hi = sectors; // sectors before lo hold records, from hi on are erased
+    while (lo < hi && res == FR_OK) {
+        const uint32_t mid = lo + (hi - lo) / 2u;
+        int erased = 0;
+        res = read_sector(&file, mid, &erased);
+        if (erased) {
+            hi = mid;
+        } else {
+            lo = mid + 1u;
+        }
+    }
+    if (res == FR_OK && lo < sectors) { // already trimmed: the last sector holds records
+        res = f_lseek(&file, (FSIZE_t) lo * SECTOR);
+        if (res == FR_OK) {
+            res = f_truncate(&file);
+        }
+    }
+    const FRESULT closed = f_close(&file);
+    return res != FR_OK ? res : closed;
+}
+
+// From log n down: cut the ones with records, delete the ones without. A log is cut at the
+// boot after it was written, so this stops at the first one that is already smaller - only
+// the last few can still be full size.
+static FRESULT trim_finished(uint16_t n) {
+    for (; n > 0; n--) {
+        char name[13];
+        log_name(name, n);
+        FRESULT res = f_stat(name, &info);
+        if (res == FR_NO_FILE) {
+            break; // deleted on the Mac; anything older was dealt with before
+        }
+        if (res == FR_OK && info.fsize != (FSIZE_t) LOG_SECTORS * SECTOR) {
+            break;
+        }
+        if (res == FR_OK) {
+            res = holds_records(n) ? trim(n) : f_unlink(name);
+        }
+        if (res != FR_OK) {
+            return res;
+        }
+    }
+    return FR_OK;
+}
+
+static FATFS fs;
+
 static FRESULT setup(void) {
-    static FATFS fs;
     static FIL file;
     char name[13];
 
@@ -110,7 +183,15 @@ static FRESULT setup(void) {
     if (res != FR_OK) {
         return res;
     }
-    if (n == 0 || !never_written(n)) {
+    // A newest log without records is made again; one with records is the last power-up's,
+    // and a new one goes beside it. Either way, older ones are cut before the new region is
+    // taken.
+    const int reuse = n != 0 && !holds_records(n);
+    res = trim_finished(reuse ? n - 1u : n);
+    if (res != FR_OK) {
+        return res;
+    }
+    if (!reuse) {
         n++;
     }
     if (n > LOG_MAX) {
@@ -139,6 +220,19 @@ static FRESULT setup(void) {
     }
     st.file = n;
     return FR_OK;
+}
+
+uint8_t sdlog_prepare_for_host(void) {
+    FRESULT res = f_mount(&fs, "", 1);
+    uint16_t n = 0;
+    if (res == FR_OK) {
+        res = newest_log(&n);
+    }
+    if (res == FR_OK) {
+        res = trim_finished(n); // this power-up's file goes too if it was never armed
+    }
+    f_mount(NULL, "", 0); // the card belongs to the host from here
+    return (uint8_t) res;
 }
 
 void sdlog_init(void) {
@@ -225,6 +319,10 @@ void sdlog_poll(uint8_t armed) {
         return;
     }
     inflight = n * SECTOR;
+}
+
+int sdlog_idle(void) {
+    return st.state != SDLOG_RECORDING || (inflight == 0 && head == tail);
 }
 
 const struct sdlog_status *sdlog_status(void) {
