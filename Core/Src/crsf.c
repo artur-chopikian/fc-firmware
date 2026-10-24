@@ -5,7 +5,9 @@
 static const uint8_t CRSF_SYNC = 0xC8; // address of the flight controller
 static const uint8_t CRSF_TYPE_RC_CHANNELS = 0x16;
 static const uint8_t CRSF_CRC_POLY = 0xD5;
-static const uint32_t CRSF_TIMEOUT_MS = 50; // ~12 frames at 250 Hz
+// Held through, on the last sticks: a short gap in the air must not drop the aircraft.
+// Between Betaflight (holds 300 ms) and ArduPilot here (RC_FS_TIMEOUT = 1 s).
+static const uint32_t CRSF_TIMEOUT_MS = 500;
 
 static uint8_t crsf_buff[CRSF_MAX_FRAME];
 static uint8_t crsf_pos = 0;
