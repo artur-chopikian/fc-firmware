@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "dma.h"
 #include "spi.h"
 #include "tim.h"
@@ -39,6 +40,8 @@
 #include "pid.h"
 #include "mixer.h"
 #include "angle.h"
+#include "clamp.h"
+#include "battery.h"
 #include "sdlog.h"
 #include "usb_device.h"
 #include "usb_mode.h"
@@ -142,6 +145,10 @@ static uint32_t link_lost; // times the link dropped since boot
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 
 static uint8_t reset_by_watchdog;
+
+// The LEDs are lit by a low pin: blue shone with the pin held low and no battery
+#define LED_ON  GPIO_PIN_RESET
+#define LED_OFF GPIO_PIN_SET
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -154,9 +161,10 @@ void PeriphCommonClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 // A stick as -1..+1, centre 0. Float before the subtraction: in integers, half a stick
-// (1750 us) would divide down to 0.
+// (1750 us) would divide down to 0. Clamped: the radio sends 989..2011 us, a 2 % overshoot
+// that would carry past every limit scaled from the stick.
 static float stick(uint8_t ch) {
-    return ((float) crsf_to_us(crsf_channel(ch)) - 1500.0f) / 500.0f;
+    return clampf(((float) crsf_to_us(crsf_channel(ch)) - 1500.0f) / 500.0f, -1.0f, 1.0f);
 }
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
@@ -259,6 +267,7 @@ int main(void)
   MX_USART2_UART_Init();
   MX_TIM5_Init();
   MX_TIM8_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
   // USB comes up here, not in the generated list: a start asked for by `make sd` brings it
   // up as a drive and never reaches the loop, the motors or the watchdog
@@ -266,6 +275,7 @@ int main(void)
     usb_mode_run_storage();
   }
   MX_USB_DEVICE_Init();
+  battery_init();
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
@@ -367,8 +377,10 @@ int main(void)
                     : rp_stick[i] * RATE_RP_MAX;
             }
             setpoint[2] = stick(3) * RATE_Y_MAX;
-            // Scaled, not clipped, so the whole stick travel stays useful on the rig
-            throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f * THROTTLE_MAX;
+            // Scaled, not clipped, so the whole stick travel stays useful on the rig. Clamped
+            // before the scaling: after it, 0..1 would let 1.011 x 0.40 = 0.404 through.
+            const float thr_stick = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
+            throttle = clampf(thr_stick, 0.0f, 1.0f) * THROTTLE_MAX;
 
             // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
             if (!link_ok) {
@@ -424,6 +436,7 @@ int main(void)
                     .throttle = throttle,
                     .roll = rp_angle[0],
                     .pitch = rp_angle[1],
+                    .vbat = battery_volts_raw(), // unfiltered: the log should show the sag
                 };
                 motors_get(f.motors); // what the timers got, clamping included
                 for (int i = 0; i < 3; i++) {
@@ -436,6 +449,7 @@ int main(void)
             }
             // After the cycle's work, so its few us of card polling never delay a motor update
             sdlog_poll(arming_is_armed());
+            battery_update();
 
             HAL_IWDG_Refresh(&hiwdg1);
 
@@ -443,6 +457,14 @@ int main(void)
             if (now_ms - led_ms >= 250) {
                 led_ms = now_ms;
                 HAL_GPIO_TogglePin(LED_GREEN_GPIO_Port, LED_GREEN_Pin);
+                // Blue (marked ACT): blinks on a low battery, stays lit on a critical one
+                const enum battery_level bl = battery_level();
+                if (bl == BATTERY_LOW) {
+                    HAL_GPIO_TogglePin(LED_BLUE_GPIO_Port, LED_BLUE_Pin);
+                } else {
+                    HAL_GPIO_WritePin(LED_BLUE_GPIO_Port, LED_BLUE_Pin,
+                                      bl == BATTERY_CRITICAL ? LED_ON : LED_OFF);
+                }
             }
         }
 
@@ -461,11 +483,14 @@ int main(void)
                 [SDLOG_OFF] = "off", [SDLOG_RECORDING] = "rec", [SDLOG_FULL] = "full", [SDLOG_FAILED] = "fail",
             };
             const struct sdlog_status *const sd = sdlog_status();
+            static const char *const BATTERY_LEVEL_NAMES[] = {
+                [BATTERY_NONE] = "none", [BATTERY_OK] = "ok", [BATTERY_LOW] = "low", [BATTERY_CRITICAL] = "crit",
+            };
             int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
                                      "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u "
-                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu\r\n",
+                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu vbat=%.2f batt=%s\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
@@ -474,7 +499,8 @@ int main(void)
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
                                      (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog,
                                      SDLOG_STATE_NAMES[sd->state], sd->file, sd->fresult, sd->setup_ms,
-                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us());
+                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us(), battery_volts(),
+                                     BATTERY_LEVEL_NAMES[battery_level()]);
             // snprintf returns the length it wanted, not what fits: a cut line must not
             // send the bytes past the end of text.
             if (len < 0) {

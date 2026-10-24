@@ -13,7 +13,7 @@ Plain Python, no dependencies.
 import argparse, math, os
 from html import escape
 
-W, H = 1280, 1212
+W, H = 1280, 1252
 DY = 24  # everything under the boot strip moves down by this, to leave room for the storage branch
 
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -64,18 +64,19 @@ CYCLE = [
     ("Motor outputs", "1000–2000 µs, idle 0.07"),
     ("Blackbox record", "armed only: blackbox_frame"),
     ("SD log poll", "sdlog_poll(): never waits"),
+    ("Battery", "take last, ~1 Hz LPF, restart"),
     ("Watchdog refresh", "HAL_IWDG_Refresh()"),
 ]
 EVERY_PASS = [
-    ("Telemetry line", "1 Hz text: state, health"),
+    ("Telemetry line", "1 Hz: health, vbat filtered"),
     ("Storage request", "disarmed + log idle → reset"),
     ("USB flush", "≤512-B chunk to CDC"),
 ]
 BOOT = [
     ("Clocks", ["HSE 8 → 480 MHz", "VOS0, latency 4"]),
-    ("Peripherals", ["SPI1, UART, DMA", "TIM5, TIM6, TIM8"]),
+    ("Peripherals", ["SPI1, UART, ADC1", "TIM5, TIM6, TIM8"]),
     ("Storage flag?", ["set → storage", "clear → go on"]),
-    ("USB serial", ["CDC: telemetry", "+ blackbox"]),
+    ("USB, ADC cal", ["CDC serial port", "battery_init()"]),
     ("PWM start", ["TIM5 CH1/2", "TIM8 CH2N/3N"]),
     ("SD log file", ["trim finished,", "new one, erase"]),
     ("Sensors, PID", ["IMU low-noise", "attitude, 3 PIDs"]),
@@ -85,9 +86,9 @@ BOOT = [
 
 ROW_X, ROW_W, ROW_H = 412, 392, 32
 ROWS_Y = [220 + 40 * i for i in range(len(CYCLE))]
-PASS_Y = [736 + 40 * i for i in range(len(EVERY_PASS))]
-HW_Y, HW_H = 936, 64
-MAC_Y, MAC_H = 1056, 64
+PASS_Y = [776 + 40 * i for i in range(len(EVERY_PASS))]
+HW_Y, HW_H = 976, 64
+MAC_Y, MAC_H = 1096, 64
 
 
 def rc(i):  # centre y of cycle row i, 1-based
@@ -195,7 +196,7 @@ def build(theme):
     add(f'<title id="{root}-title">fc-firmware architecture</title>')
     add(f'<desc id="{root}-desc">Architecture of the flight controller firmware: the boot order, the TIM6 and '
         'USART2 interrupts that capture IMU samples and CRSF channels, the main loop that runs the control cycle '
-        'from gyro filtering to motor outputs, the blackbox records that go to USB and to the SD card, and the '
+        'from gyro filtering to motor outputs, the battery voltage on ADC1, the blackbox records that go to USB and to the SD card, and the '
         'USB storage mode that shows the card to the Mac as a drive.</desc>')
     add(f'<style>{css(p, root)}</style>')
     add('<defs>')
@@ -207,21 +208,21 @@ def build(theme):
 
     # ---- zones and the loop container, painted before the arrows
     add(f'<g transform="translate(0,{DY})">')
-    zone(24, 112, 1232, 784, "FIRMWARE · STM32H743 · 480 MHz")
-    zone(24, 908, 1232, 108, "HARDWARE", lx=744, g="hw")
-    zone(356, 1032, 900, 108, "HOST · MAC", g="mac")
-    add('<rect class="z-irq" x="32" y="128" width="320" height="752" rx="8"/>')
+    zone(24, 112, 1232, 824, "FIRMWARE · STM32H743 · 480 MHz")
+    zone(24, 948, 1232, 108, "HARDWARE", lx=744, g="hw")
+    zone(356, 1072, 900, 108, "HOST · MAC", g="mac")
+    add('<rect class="z-irq" x="32" y="128" width="320" height="792" rx="8"/>')
     add('<rect class="z-mode" x="840" y="128" width="412" height="204" rx="8"/>')
-    add('<rect class="z-log" x="840" y="356" width="412" height="524" rx="8"/>')
+    add('<rect class="z-log" x="840" y="356" width="412" height="564" rx="8"/>')
     add('<text class="h-irq" x="192" y="148" text-anchor="middle">INTERRUPTS · PRE-EMPT THE LOOP</text>')
     add('<text class="t-col" x="856" y="148">USB STORAGE MODE · ONE BOOT</text>')
     add('<text class="h-log" x="1046" y="376" text-anchor="middle">LOGGING</text>')
-    add('<rect class="z-loop" x="364" y="152" width="464" height="712" rx="8"/>')
+    add('<rect class="z-loop" x="364" y="152" width="464" height="752" rx="8"/>')
     add('<text class="t-loop" x="380" y="174">Main loop</text>')
     add('<text class="t-sub" x="380" y="190">while (1) · thread mode · nothing blocks</text>')
-    add('<rect class="inner" x="404" y="198" width="408" height="502" rx="6"/>')
+    add('<rect class="inner" x="404" y="198" width="408" height="542" rx="6"/>')
     add('<text class="t-eye" x="416" y="213">IF GYRO_READY · ONE CONTROL CYCLE · 500 µs</text>')
-    add('<text class="t-eye" x="416" y="727">EVERY PASS</text>')
+    add('<text class="t-eye" x="416" y="767">EVERY PASS</text>')
 
     add('</g>')
 
@@ -262,14 +263,17 @@ def build(theme):
     label(376, rc(6) - 15, "CHANNELS")
     # loop -> ESCs, loop -> IWDG, down the container's left margin
     arrow(f"M{ROW_X},{rc(9)} H392 Q384,{rc(9)} 384,{rc(9) + 8} V{HW_Y - 1}")
-    label(392, 920, "PWM PULSE", side="right")
-    arrow(f"M{ROW_X},{rc(12)} H404 Q396,{rc(12)} 396,{rc(12) + 8} V876 Q396,884 404,884 H636 "
-          f"Q644,884 644,892 V{HW_Y - 1}", "ctrl")
-    label(520, 871, "REFRESH")
+    label(392, 960, "PWM PULSE", side="right")
+    arrow(f"M{ROW_X},{rc(13)} H404 Q396,{rc(13)} 396,{rc(13) + 8} V916 Q396,924 404,924 H636 "
+          f"Q644,924 644,932 V{HW_Y - 1}", "ctrl")
+    label(520, 911, "REFRESH")
+    # battery -> row 12, up the gap between the loop and logging, hopping two row arrows
+    arrow(f"M834,{HW_Y} V{pc(3) + 8} A8,8 0 0,0 834,{pc(3) - 8} V{pc(1) + 8} A8,8 0 0,0 834,{pc(1) - 8} "
+          f"V{rc(12) + 8} Q834,{rc(12)} 826,{rc(12)} H{ROW_X + ROW_W + 1}")
     # loop -> logging
     right = ROW_X + ROW_W
     arrow(f"M{right},{rc(10)} H859")
-    arrow("M952,624 V731")
+    arrow("M952,624 V771")
     label(960, 690, "64-B RECORD", side="right")
     arrow("M1044,588 H1084 Q1092,588 1092,580 V557")
     label(1100, 572, "SAME RECORD", side="right")
@@ -281,10 +285,10 @@ def build(theme):
     label(1192, 800, "DONE", "t-lab-irq", side="right")
     arrow(f"M{right},{pc(1)} H859")
     arrow(f"M{right},{pc(3)} H859", "ctrl")
-    arrow(f"M920,852 V{HW_Y - 1}")
-    label(912, 866, "CDC IN", side="left")
-    arrow(f"M984,{HW_Y} V853", "irq")
-    label(992, 866, "TX DONE IRQ", "t-lab-irq", side="right")
+    arrow(f"M920,892 V{HW_Y - 1}")
+    label(912, 906, "CDC IN", side="left")
+    arrow(f"M984,{HW_Y} V893", "irq")
+    label(992, 906, "TX DONE IRQ", "t-lab-irq", side="right")
     # storage mode panel: three steps
     arrow("M976,232 H991")
     arrow("M1120,232 H1135")
@@ -293,8 +297,8 @@ def build(theme):
     arrow(f"M860,{MAC_Y + 32} H813")
     arrow(f"M616,{MAC_Y + 32} H557")
     # storage mode: the card as a drive, over USB; the Mac copies the logs to the decoder
-    arrow(f"M1012,{HW_Y + HW_H} V1020 Q1012,1028 1020,1028 H1144 Q1152,1028 1152,1036 V{MAC_Y - 1}")
-    arrow(f"M1152,{MAC_Y + MAC_H} V1124 Q1152,1132 1144,1132 H722 Q714,1132 714,1124 V{MAC_Y + MAC_H + 1}")
+    arrow(f"M1012,{HW_Y + HW_H} V1060 Q1012,1068 1020,1068 H1144 Q1152,1068 1152,1076 V{MAC_Y - 1}")
+    arrow(f"M1152,{MAC_Y + MAC_H} V1164 Q1152,1172 1144,1172 H722 Q714,1172 714,1164 V{MAC_Y + MAC_H + 1}")
 
     # ---- nodes
     node(36, 212, 144, 48, "n-store", "IMU sample", ["imu_raw, gyro_ready"])
@@ -330,8 +334,8 @@ def build(theme):
         add(f'<text class="t-name" x="{ROW_X + 32}" y="{y + 21}">{e(name)}</text>')
         add(f'<text class="t-sub" x="{ROW_X + 184}" y="{y + 20}">{e(detail)}</text>')
 
-    node(860, 568, 184, 56, "b-log", "64-byte record", ["blackbox_log()", "magic A5C3, seq"])
-    node(860, 732, 184, 120, "n-store", "usb_tx ring · 16 KB", ["whole record or dropped", "512-B staging, tx_busy"])
+    node(860, 568, 184, 56, "b-log", "64-byte record", ["blackbox_log(), A5C3", "+ vbat, V × 100 raw"])
+    node(860, 772, 184, 120, "n-store", "usb_tx ring · 16 KB", ["whole record or dropped", "512-B staging, tx_busy"])
     node(1060, 500, 184, 56, "n-store", "SD ring · 64 KB", ["AXI SRAM, .sdmmc_buffer", "DTCM is out of DMA reach"])
     node(1060, 608, 184, 72, "b-log", "sdlog writer", ["busy → return at once", "armed: 16-sector batches",
                                                    "disarm: pad, flush tail"])
@@ -341,6 +345,7 @@ def build(theme):
     node(356, HW_Y, 212, HW_H, "b-hw", "4 ESCs · PWM 250 Hz",
          ["TIM8 CH2N/3N · M1 M2 · PB0 PB1", "TIM5 CH1/2 · M3 M4 · PA0 PA1"], "TIM")
     node(584, HW_Y, 132, HW_H, "b-hw", "IWDG1", ["50 ms timeout", "frozen in debug"], "WDG")
+    node(728, HW_Y, 116, HW_H, "b-hw", "Battery 6S", ["PC0 · ÷11 · ADC1", "INP10, 16-bit"], "ADC")
     node(860, HW_Y, 184, HW_H, "b-hw", "USB OTG FS", ["CDC serial, or", "MSC drive"], "USB")
     node(1060, HW_Y, 184, HW_H, "b-hw", "microSD", ["SDMMC1 · 4-bit · 20 MHz", "LOGnnnn.BIN · 128 MB"], "SD")
 
@@ -350,7 +355,7 @@ def build(theme):
     node(1060, MAC_Y, 184, MAC_H, "b-mac", "fc-firmware SD card", ["drive, storage mode", "copy LOG files off"])
 
     # ---- legend
-    ly = 1164
+    ly = 1204
     add(f'<line class="rule" x1="24" y1="{ly - 14}" x2="{W - 24}" y2="{ly - 14}"/>')
     add(f'<text class="t-col" x="24" y="{ly + 4}">LEGEND</text>')
     x = 108

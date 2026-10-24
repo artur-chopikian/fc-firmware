@@ -61,6 +61,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/sdlog.c
         Core/Inc/usb_mode.h
         Core/Src/usb_mode.c
+        Core/Inc/battery.h
+        Core/Src/battery.c
         lib/usb_msc/usbd_msc.c
         lib/usb_msc/usbd_msc_bot.c
         lib/usb_msc/usbd_msc_data.c

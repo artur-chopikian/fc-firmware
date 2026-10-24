@@ -1,6 +1,6 @@
-<svg id="arch" xmlns="http://www.w3.org/2000/svg" width="1280" height="1212" viewBox="0 0 1280 1212" role="img" aria-labelledby="arch-title arch-desc">
+<svg id="arch" xmlns="http://www.w3.org/2000/svg" width="1280" height="1252" viewBox="0 0 1280 1252" role="img" aria-labelledby="arch-title arch-desc">
 <title id="arch-title">fc-firmware architecture</title>
-<desc id="arch-desc">Architecture of the flight controller firmware: the boot order, the TIM6 and USART2 interrupts that capture IMU samples and CRSF channels, the main loop that runs the control cycle from gyro filtering to motor outputs, the blackbox records that go to USB and to the SD card, and the USB storage mode that shows the card to the Mac as a drive.</desc>
+<desc id="arch-desc">Architecture of the flight controller firmware: the boot order, the TIM6 and USART2 interrupts that capture IMU samples and CRSF channels, the main loop that runs the control cycle from gyro filtering to motor outputs, the battery voltage on ADC1, the blackbox records that go to USB and to the SD card, and the USB storage mode that shows the card to the Mac as a drive.</desc>
 <style>#arch .bg, .mask { fill: #f5f5f5; }
 #arch .zone { fill: rgba(45,49,66,0.02); stroke: rgba(45,49,66,0.16); stroke-width: 0.8; }
 #arch .z-mode { fill: rgba(45,49,66,0.02); stroke: #5f687c; stroke-width: 0.8; stroke-dasharray: 5 4; }
@@ -57,29 +57,29 @@
 <marker id="arch-m-ctrl" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-ctrl" points="0 0, 8 3, 0 6"/></marker>
 <marker id="arch-m-irq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="mk-irq" points="0 0, 8 3, 0 6"/></marker>
 </defs>
-<rect class="bg" width="1280" height="1212"/>
+<rect class="bg" width="1280" height="1252"/>
 <g transform="translate(0,24)">
-<rect class="zone" x="24" y="112" width="1232" height="784" rx="8"/>
+<rect class="zone" x="24" y="112" width="1232" height="824" rx="8"/>
 <rect class="mask" x="36" y="105" width="240" height="14" rx="2"/>
 <text class="t-zone" x="156" y="115.5" text-anchor="middle">FIRMWARE · STM32H743 · 480 MHz</text>
-<rect class="z-hw" x="24" y="908" width="1232" height="108" rx="8"/>
-<rect class="mask" x="744" y="901" width="76" height="14" rx="2"/>
-<text class="h-hw" x="782" y="911.5" text-anchor="middle">HARDWARE</text>
-<rect class="z-mac" x="356" y="1032" width="900" height="108" rx="8"/>
-<rect class="mask" x="368" y="1025" width="88" height="14" rx="2"/>
-<text class="h-mac" x="412" y="1035.5" text-anchor="middle">HOST · MAC</text>
-<rect class="z-irq" x="32" y="128" width="320" height="752" rx="8"/>
+<rect class="z-hw" x="24" y="948" width="1232" height="108" rx="8"/>
+<rect class="mask" x="744" y="941" width="76" height="14" rx="2"/>
+<text class="h-hw" x="782" y="951.5" text-anchor="middle">HARDWARE</text>
+<rect class="z-mac" x="356" y="1072" width="900" height="108" rx="8"/>
+<rect class="mask" x="368" y="1065" width="88" height="14" rx="2"/>
+<text class="h-mac" x="412" y="1075.5" text-anchor="middle">HOST · MAC</text>
+<rect class="z-irq" x="32" y="128" width="320" height="792" rx="8"/>
 <rect class="z-mode" x="840" y="128" width="412" height="204" rx="8"/>
-<rect class="z-log" x="840" y="356" width="412" height="524" rx="8"/>
+<rect class="z-log" x="840" y="356" width="412" height="564" rx="8"/>
 <text class="h-irq" x="192" y="148" text-anchor="middle">INTERRUPTS · PRE-EMPT THE LOOP</text>
 <text class="t-col" x="856" y="148">USB STORAGE MODE · ONE BOOT</text>
 <text class="h-log" x="1046" y="376" text-anchor="middle">LOGGING</text>
-<rect class="z-loop" x="364" y="152" width="464" height="712" rx="8"/>
+<rect class="z-loop" x="364" y="152" width="464" height="752" rx="8"/>
 <text class="t-loop" x="380" y="174">Main loop</text>
 <text class="t-sub" x="380" y="190">while (1) · thread mode · nothing blocks</text>
-<rect class="inner" x="404" y="198" width="408" height="502" rx="6"/>
+<rect class="inner" x="404" y="198" width="408" height="542" rx="6"/>
 <text class="t-eye" x="416" y="213">IF GYRO_READY · ONE CONTROL CYCLE · 500 µs</text>
-<text class="t-eye" x="416" y="727">EVERY PASS</text>
+<text class="t-eye" x="416" y="767">EVERY PASS</text>
 </g>
 <text class="t-col" x="36" y="22">BOOT ORDER · main() BEFORE while (1)</text>
 <path class="a-data" d="M368,100 V104 Q368,112 376,112 H1172 Q1180,112 1180,120 V151" marker-end="url(#arch-m-data)"/>
@@ -105,7 +105,7 @@
 <rect class="tag-box" x="178" y="38" width="20" height="12" rx="2"/>
 <text class="tag-txt" x="188" y="47" text-anchor="middle">2</text>
 <text class="t-name" x="232" y="66" text-anchor="middle">Peripherals</text>
-<text class="t-sub" x="232" y="81" text-anchor="middle">SPI1, UART, DMA</text>
+<text class="t-sub" x="232" y="81" text-anchor="middle">SPI1, UART, ADC1</text>
 <text class="t-sub" x="232" y="93" text-anchor="middle">TIM5, TIM6, TIM8</text>
 <rect class="mask" x="308" y="32" width="120" height="68" rx="6"/>
 <rect class="n" x="308" y="32" width="120" height="68" rx="6"/>
@@ -118,9 +118,9 @@
 <rect class="n" x="444" y="32" width="120" height="68" rx="6"/>
 <rect class="tag-box" x="450" y="38" width="20" height="12" rx="2"/>
 <text class="tag-txt" x="460" y="47" text-anchor="middle">4</text>
-<text class="t-name" x="504" y="66" text-anchor="middle">USB serial</text>
-<text class="t-sub" x="504" y="81" text-anchor="middle">CDC: telemetry</text>
-<text class="t-sub" x="504" y="93" text-anchor="middle">+ blackbox</text>
+<text class="t-name" x="504" y="66" text-anchor="middle">USB, ADC cal</text>
+<text class="t-sub" x="504" y="81" text-anchor="middle">CDC serial port</text>
+<text class="t-sub" x="504" y="93" text-anchor="middle">battery_init()</text>
 <rect class="mask" x="580" y="32" width="120" height="68" rx="6"/>
 <rect class="n" x="580" y="32" width="120" height="68" rx="6"/>
 <rect class="tag-box" x="586" y="38" width="20" height="12" rx="2"/>
@@ -157,14 +157,14 @@
 <text class="t-sub" x="1184" y="81" text-anchor="middle">IWDG1 starts</text>
 <text class="t-sub" x="1184" y="93" text-anchor="middle">50 ms, no stop</text>
 <g transform="translate(0,24)">
-<path class="a-data" d="M108,936 V381" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M108,976 V381" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="116" y="633" width="76" height="14" rx="2"/>
 <text class="t-lab" x="154" y="643.5" text-anchor="middle">SPI1 BURST</text>
 <path class="a-data" d="M108,296 V261" marker-end="url(#arch-m-data)"/>
 <path class="a-data" d="M180,236 H411" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="250" y="214" width="92" height="14" rx="2"/>
 <text class="t-lab" x="296" y="224.5" text-anchor="middle">COPY + CLEAR</text>
-<path class="a-irq" d="M268,936 V577" marker-end="url(#arch-m-irq)"/>
+<path class="a-irq" d="M268,976 V577" marker-end="url(#arch-m-irq)"/>
 <rect class="mask" x="168" y="733" width="92" height="14" rx="2"/>
 <text class="t-lab-irq" x="214" y="743.5" text-anchor="middle">IRQ PER BYTE</text>
 <path class="a-data" d="M268,496 V457" marker-end="url(#arch-m-data)"/>
@@ -174,14 +174,15 @@
 <path class="a-data" d="M340,436 H411" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="344" y="414" width="64" height="14" rx="2"/>
 <text class="t-lab" x="376" y="424.5" text-anchor="middle">CHANNELS</text>
-<path class="a-data" d="M412,556 H392 Q384,556 384,564 V935" marker-end="url(#arch-m-data)"/>
-<rect class="mask" x="392" y="913" width="72" height="14" rx="2"/>
-<text class="t-lab" x="428" y="923.5" text-anchor="middle">PWM PULSE</text>
-<path class="a-ctrl" d="M412,676 H404 Q396,676 396,684 V876 Q396,884 404,884 H636 Q644,884 644,892 V935" marker-end="url(#arch-m-ctrl)"/>
-<rect class="mask" x="490" y="864" width="60" height="14" rx="2"/>
-<text class="t-lab" x="520" y="874.5" text-anchor="middle">REFRESH</text>
+<path class="a-data" d="M412,556 H392 Q384,556 384,564 V975" marker-end="url(#arch-m-data)"/>
+<rect class="mask" x="392" y="953" width="72" height="14" rx="2"/>
+<text class="t-lab" x="428" y="963.5" text-anchor="middle">PWM PULSE</text>
+<path class="a-ctrl" d="M412,716 H404 Q396,716 396,724 V916 Q396,924 404,924 H636 Q644,924 644,932 V975" marker-end="url(#arch-m-ctrl)"/>
+<rect class="mask" x="490" y="904" width="60" height="14" rx="2"/>
+<text class="t-lab" x="520" y="914.5" text-anchor="middle">REFRESH</text>
+<path class="a-data" d="M834,976 V880 A8,8 0 0,0 834,864 V800 A8,8 0 0,0 834,784 V684 Q834,676 826,676 H805" marker-end="url(#arch-m-data)"/>
 <path class="a-data" d="M804,596 H859" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M952,624 V731" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M952,624 V771" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="960" y="683" width="84" height="14" rx="2"/>
 <text class="t-lab" x="1002" y="693.5" text-anchor="middle">64-B RECORD</text>
 <path class="a-data" d="M1044,588 H1084 Q1092,588 1092,580 V557" marker-end="url(#arch-m-data)"/>
@@ -189,27 +190,27 @@
 <text class="t-lab" x="1142" y="575.5" text-anchor="middle">SAME RECORD</text>
 <path class="a-ctrl" d="M804,636 H944 A8,8 0 0,1 960,636 H1059" marker-end="url(#arch-m-ctrl)"/>
 <path class="a-data" d="M1212,556 V607" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M1120,680 V935" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M1120,680 V975" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="1036" y="709" width="76" height="14" rx="2"/>
 <text class="t-lab" x="1074" y="719.5" text-anchor="middle">IDMA WRITE</text>
-<path class="a-irq" d="M1184,936 V681" marker-end="url(#arch-m-irq)"/>
+<path class="a-irq" d="M1184,976 V681" marker-end="url(#arch-m-irq)"/>
 <rect class="mask" x="1192" y="793" width="40" height="14" rx="2"/>
 <text class="t-lab-irq" x="1212" y="803.5" text-anchor="middle">DONE</text>
-<path class="a-data" d="M804,752 H859" marker-end="url(#arch-m-data)"/>
-<path class="a-ctrl" d="M804,832 H859" marker-end="url(#arch-m-ctrl)"/>
-<path class="a-data" d="M920,852 V935" marker-end="url(#arch-m-data)"/>
-<rect class="mask" x="860" y="859" width="52" height="14" rx="2"/>
-<text class="t-lab" x="886" y="869.5" text-anchor="middle">CDC IN</text>
-<path class="a-irq" d="M984,936 V853" marker-end="url(#arch-m-irq)"/>
-<rect class="mask" x="992" y="859" width="84" height="14" rx="2"/>
-<text class="t-lab-irq" x="1034" y="869.5" text-anchor="middle">TX DONE IRQ</text>
+<path class="a-data" d="M804,792 H859" marker-end="url(#arch-m-data)"/>
+<path class="a-ctrl" d="M804,872 H859" marker-end="url(#arch-m-ctrl)"/>
+<path class="a-data" d="M920,892 V975" marker-end="url(#arch-m-data)"/>
+<rect class="mask" x="860" y="899" width="52" height="14" rx="2"/>
+<text class="t-lab" x="886" y="909.5" text-anchor="middle">CDC IN</text>
+<path class="a-irq" d="M984,976 V893" marker-end="url(#arch-m-irq)"/>
+<rect class="mask" x="992" y="899" width="84" height="14" rx="2"/>
+<text class="t-lab-irq" x="1034" y="909.5" text-anchor="middle">TX DONE IRQ</text>
 <path class="a-data" d="M976,232 H991" marker-end="url(#arch-m-data)"/>
 <path class="a-data" d="M1120,232 H1135" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M952,1000 V1055" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M860,1088 H813" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M616,1088 H557" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M1012,1000 V1020 Q1012,1028 1020,1028 H1144 Q1152,1028 1152,1036 V1055" marker-end="url(#arch-m-data)"/>
-<path class="a-data" d="M1152,1120 V1124 Q1152,1132 1144,1132 H722 Q714,1132 714,1124 V1121" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M952,1040 V1095" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M860,1128 H813" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M616,1128 H557" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M1012,1040 V1060 Q1012,1068 1020,1068 H1144 Q1152,1068 1152,1076 V1095" marker-end="url(#arch-m-data)"/>
+<path class="a-data" d="M1152,1160 V1164 Q1152,1172 1144,1172 H722 Q714,1172 714,1164 V1161" marker-end="url(#arch-m-data)"/>
 <rect class="mask" x="36" y="212" width="144" height="48" rx="6"/>
 <rect class="n-store" x="36" y="212" width="144" height="48" rx="6"/>
 <text class="t-name" x="108" y="233.5" text-anchor="middle">IMU sample</text>
@@ -321,33 +322,38 @@
 <rect class="mask" x="412" y="660" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="660" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="680">12</text>
-<text class="t-name" x="444" y="681">Watchdog refresh</text>
-<text class="t-sub" x="596" y="680">HAL_IWDG_Refresh()</text>
-<rect class="mask" x="412" y="736" width="392" height="32" rx="4"/>
-<rect class="r" x="412" y="736" width="392" height="32" rx="4"/>
-<text class="t-num" x="421" y="756">··</text>
-<text class="t-name" x="444" y="757">Telemetry line</text>
-<text class="t-sub" x="596" y="756">1 Hz text: state, health</text>
+<text class="t-name" x="444" y="681">Battery</text>
+<text class="t-sub" x="596" y="680">take last, ~1 Hz LPF, restart</text>
+<rect class="mask" x="412" y="700" width="392" height="32" rx="4"/>
+<rect class="r" x="412" y="700" width="392" height="32" rx="4"/>
+<text class="t-num" x="421" y="720">13</text>
+<text class="t-name" x="444" y="721">Watchdog refresh</text>
+<text class="t-sub" x="596" y="720">HAL_IWDG_Refresh()</text>
 <rect class="mask" x="412" y="776" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="776" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="796">··</text>
-<text class="t-name" x="444" y="797">Storage request</text>
-<text class="t-sub" x="596" y="796">disarmed + log idle → reset</text>
+<text class="t-name" x="444" y="797">Telemetry line</text>
+<text class="t-sub" x="596" y="796">1 Hz: health, vbat filtered</text>
 <rect class="mask" x="412" y="816" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="816" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="836">··</text>
-<text class="t-name" x="444" y="837">USB flush</text>
-<text class="t-sub" x="596" y="836">≤512-B chunk to CDC</text>
+<text class="t-name" x="444" y="837">Storage request</text>
+<text class="t-sub" x="596" y="836">disarmed + log idle → reset</text>
+<rect class="mask" x="412" y="856" width="392" height="32" rx="4"/>
+<rect class="r" x="412" y="856" width="392" height="32" rx="4"/>
+<text class="t-num" x="421" y="876">··</text>
+<text class="t-name" x="444" y="877">USB flush</text>
+<text class="t-sub" x="596" y="876">≤512-B chunk to CDC</text>
 <rect class="mask" x="860" y="568" width="184" height="56" rx="6"/>
 <rect class="b-log" x="860" y="568" width="184" height="56" rx="6"/>
 <text class="t-name" x="952" y="587" text-anchor="middle">64-byte record</text>
-<text class="t-sub" x="952" y="602" text-anchor="middle">blackbox_log()</text>
-<text class="t-sub" x="952" y="615" text-anchor="middle">magic A5C3, seq</text>
-<rect class="mask" x="860" y="732" width="184" height="120" rx="6"/>
-<rect class="n-store" x="860" y="732" width="184" height="120" rx="6"/>
-<text class="t-name" x="952" y="783" text-anchor="middle">usb_tx ring · 16 KB</text>
-<text class="t-sub" x="952" y="798" text-anchor="middle">whole record or dropped</text>
-<text class="t-sub" x="952" y="811" text-anchor="middle">512-B staging, tx_busy</text>
+<text class="t-sub" x="952" y="602" text-anchor="middle">blackbox_log(), A5C3</text>
+<text class="t-sub" x="952" y="615" text-anchor="middle">+ vbat, V × 100 raw</text>
+<rect class="mask" x="860" y="772" width="184" height="120" rx="6"/>
+<rect class="n-store" x="860" y="772" width="184" height="120" rx="6"/>
+<text class="t-name" x="952" y="823" text-anchor="middle">usb_tx ring · 16 KB</text>
+<text class="t-sub" x="952" y="838" text-anchor="middle">whole record or dropped</text>
+<text class="t-sub" x="952" y="851" text-anchor="middle">512-B staging, tx_busy</text>
 <rect class="mask" x="1060" y="500" width="184" height="56" rx="6"/>
 <rect class="n-store" x="1060" y="500" width="184" height="56" rx="6"/>
 <text class="t-name" x="1152" y="519" text-anchor="middle">SD ring · 64 KB</text>
@@ -359,87 +365,94 @@
 <text class="t-sub" x="1152" y="643.5" text-anchor="middle">busy → return at once</text>
 <text class="t-sub" x="1152" y="656.5" text-anchor="middle">armed: 16-sector batches</text>
 <text class="t-sub" x="1152" y="669.5" text-anchor="middle">disarm: pad, flush tail</text>
-<rect class="mask" x="36" y="936" width="144" height="64" rx="6"/>
-<rect class="b-hw" x="36" y="936" width="144" height="64" rx="6"/>
-<rect class="tag-hw-box" x="44" y="942" width="32" height="12" rx="2"/>
-<text class="tag-hw-txt" x="60" y="951" text-anchor="middle">SPI1</text>
-<text class="t-name" x="108" y="966" text-anchor="middle">ICM42688-P</text>
-<text class="t-sub" x="108" y="981" text-anchor="middle">gyro + accel</text>
-<text class="t-sub" x="108" y="994" text-anchor="middle">±2000 dps, ±16 g</text>
-<rect class="mask" x="196" y="936" width="144" height="64" rx="6"/>
-<rect class="b-hw" x="196" y="936" width="144" height="64" rx="6"/>
-<rect class="tag-hw-box" x="204" y="942" width="32" height="12" rx="2"/>
-<text class="tag-hw-txt" x="220" y="951" text-anchor="middle">UART</text>
-<text class="t-name" x="268" y="966" text-anchor="middle">ELRS receiver</text>
-<text class="t-sub" x="268" y="981" text-anchor="middle">USART2 · CRSF</text>
-<text class="t-sub" x="268" y="994" text-anchor="middle">420000 baud</text>
-<rect class="mask" x="356" y="936" width="212" height="64" rx="6"/>
-<rect class="b-hw" x="356" y="936" width="212" height="64" rx="6"/>
-<rect class="tag-hw-box" x="364" y="942" width="24" height="12" rx="2"/>
-<text class="tag-hw-txt" x="376" y="951" text-anchor="middle">TIM</text>
-<text class="t-name" x="462" y="966" text-anchor="middle">4 ESCs · PWM 250 Hz</text>
-<text class="t-sub" x="462" y="981" text-anchor="middle">TIM8 CH2N/3N · M1 M2 · PB0 PB1</text>
-<text class="t-sub" x="462" y="994" text-anchor="middle">TIM5 CH1/2 · M3 M4 · PA0 PA1</text>
-<rect class="mask" x="584" y="936" width="132" height="64" rx="6"/>
-<rect class="b-hw" x="584" y="936" width="132" height="64" rx="6"/>
-<rect class="tag-hw-box" x="592" y="942" width="24" height="12" rx="2"/>
-<text class="tag-hw-txt" x="604" y="951" text-anchor="middle">WDG</text>
-<text class="t-name" x="650" y="966" text-anchor="middle">IWDG1</text>
-<text class="t-sub" x="650" y="981" text-anchor="middle">50 ms timeout</text>
-<text class="t-sub" x="650" y="994" text-anchor="middle">frozen in debug</text>
-<rect class="mask" x="860" y="936" width="184" height="64" rx="6"/>
-<rect class="b-hw" x="860" y="936" width="184" height="64" rx="6"/>
-<rect class="tag-hw-box" x="868" y="942" width="24" height="12" rx="2"/>
-<text class="tag-hw-txt" x="880" y="951" text-anchor="middle">USB</text>
-<text class="t-name" x="952" y="966" text-anchor="middle">USB OTG FS</text>
-<text class="t-sub" x="952" y="981" text-anchor="middle">CDC serial, or</text>
-<text class="t-sub" x="952" y="994" text-anchor="middle">MSC drive</text>
-<rect class="mask" x="1060" y="936" width="184" height="64" rx="6"/>
-<rect class="b-hw" x="1060" y="936" width="184" height="64" rx="6"/>
-<rect class="tag-hw-box" x="1068" y="942" width="20" height="12" rx="2"/>
-<text class="tag-hw-txt" x="1078" y="951" text-anchor="middle">SD</text>
-<text class="t-name" x="1152" y="966" text-anchor="middle">microSD</text>
-<text class="t-sub" x="1152" y="981" text-anchor="middle">SDMMC1 · 4-bit · 20 MHz</text>
-<text class="t-sub" x="1152" y="994" text-anchor="middle">LOGnnnn.BIN · 128 MB</text>
-<rect class="mask" x="860" y="1056" width="184" height="64" rx="6"/>
-<rect class="b-mac" x="860" y="1056" width="184" height="64" rx="6"/>
-<text class="t-name" x="952" y="1079" text-anchor="middle">Capture file</text>
-<text class="t-sub" x="952" y="1094" text-anchor="middle">cat /dev/cu.usbmodem*</text>
-<text class="t-sub" x="952" y="1107" text-anchor="middle">&gt; bb.bin</text>
-<rect class="mask" x="616" y="1056" width="196" height="64" rx="6"/>
-<rect class="b-mac" x="616" y="1056" width="196" height="64" rx="6"/>
-<text class="t-name" x="714" y="1079" text-anchor="middle">Decoder</text>
-<text class="t-sub" x="714" y="1094" text-anchor="middle">tools/blackbox_decode.py</text>
-<text class="t-sub" x="714" y="1107" text-anchor="middle">USB capture or LOG file</text>
-<rect class="mask" x="372" y="1056" width="184" height="64" rx="6"/>
-<rect class="b-mac" x="372" y="1056" width="184" height="64" rx="6"/>
-<text class="t-name" x="464" y="1079" text-anchor="middle">CSV</text>
-<text class="t-sub" x="464" y="1094" text-anchor="middle">--csv out.csv</text>
-<text class="t-sub" x="464" y="1107" text-anchor="middle">one row per record</text>
-<rect class="mask" x="1060" y="1056" width="184" height="64" rx="6"/>
-<rect class="b-mac" x="1060" y="1056" width="184" height="64" rx="6"/>
-<text class="t-name" x="1152" y="1079" text-anchor="middle">fc-firmware SD card</text>
-<text class="t-sub" x="1152" y="1094" text-anchor="middle">drive, storage mode</text>
-<text class="t-sub" x="1152" y="1107" text-anchor="middle">copy LOG files off</text>
-<line class="rule" x1="24" y1="1150" x2="1256" y2="1150"/>
-<text class="t-col" x="24" y="1168">LEGEND</text>
-<path class="a-data" d="M108,1164 H140" marker-end="url(#arch-m-data)"/>
-<text class="t-leg" x="148" y="1168">data</text>
-<path class="a-ctrl" d="M200,1164 H232" marker-end="url(#arch-m-ctrl)"/>
-<text class="t-leg" x="240" y="1168">control / call</text>
-<path class="a-irq" d="M360,1164 H392" marker-end="url(#arch-m-irq)"/>
-<text class="t-leg" x="400" y="1168">interrupt</text>
-<rect class="b-irq" x="508" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="536" y="1168">interrupts</text>
-<rect class="b-loop" x="624" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="652" y="1168">main loop</text>
-<rect class="b-log" x="732" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="760" y="1168">logging</text>
-<rect class="b-hw" x="828" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="856" y="1168">hardware</text>
-<rect class="b-mac" x="932" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="960" y="1168">Mac</text>
-<rect class="n-store" x="1000" y="1158" width="20" height="12" rx="3"/>
-<text class="t-leg" x="1028" y="1168">shared state</text>
+<rect class="mask" x="36" y="976" width="144" height="64" rx="6"/>
+<rect class="b-hw" x="36" y="976" width="144" height="64" rx="6"/>
+<rect class="tag-hw-box" x="44" y="982" width="32" height="12" rx="2"/>
+<text class="tag-hw-txt" x="60" y="991" text-anchor="middle">SPI1</text>
+<text class="t-name" x="108" y="1006" text-anchor="middle">ICM42688-P</text>
+<text class="t-sub" x="108" y="1021" text-anchor="middle">gyro + accel</text>
+<text class="t-sub" x="108" y="1034" text-anchor="middle">±2000 dps, ±16 g</text>
+<rect class="mask" x="196" y="976" width="144" height="64" rx="6"/>
+<rect class="b-hw" x="196" y="976" width="144" height="64" rx="6"/>
+<rect class="tag-hw-box" x="204" y="982" width="32" height="12" rx="2"/>
+<text class="tag-hw-txt" x="220" y="991" text-anchor="middle">UART</text>
+<text class="t-name" x="268" y="1006" text-anchor="middle">ELRS receiver</text>
+<text class="t-sub" x="268" y="1021" text-anchor="middle">USART2 · CRSF</text>
+<text class="t-sub" x="268" y="1034" text-anchor="middle">420000 baud</text>
+<rect class="mask" x="356" y="976" width="212" height="64" rx="6"/>
+<rect class="b-hw" x="356" y="976" width="212" height="64" rx="6"/>
+<rect class="tag-hw-box" x="364" y="982" width="24" height="12" rx="2"/>
+<text class="tag-hw-txt" x="376" y="991" text-anchor="middle">TIM</text>
+<text class="t-name" x="462" y="1006" text-anchor="middle">4 ESCs · PWM 250 Hz</text>
+<text class="t-sub" x="462" y="1021" text-anchor="middle">TIM8 CH2N/3N · M1 M2 · PB0 PB1</text>
+<text class="t-sub" x="462" y="1034" text-anchor="middle">TIM5 CH1/2 · M3 M4 · PA0 PA1</text>
+<rect class="mask" x="584" y="976" width="132" height="64" rx="6"/>
+<rect class="b-hw" x="584" y="976" width="132" height="64" rx="6"/>
+<rect class="tag-hw-box" x="592" y="982" width="24" height="12" rx="2"/>
+<text class="tag-hw-txt" x="604" y="991" text-anchor="middle">WDG</text>
+<text class="t-name" x="650" y="1006" text-anchor="middle">IWDG1</text>
+<text class="t-sub" x="650" y="1021" text-anchor="middle">50 ms timeout</text>
+<text class="t-sub" x="650" y="1034" text-anchor="middle">frozen in debug</text>
+<rect class="mask" x="728" y="976" width="116" height="64" rx="6"/>
+<rect class="b-hw" x="728" y="976" width="116" height="64" rx="6"/>
+<rect class="tag-hw-box" x="736" y="982" width="24" height="12" rx="2"/>
+<text class="tag-hw-txt" x="748" y="991" text-anchor="middle">ADC</text>
+<text class="t-name" x="786" y="1006" text-anchor="middle">Battery 6S</text>
+<text class="t-sub" x="786" y="1021" text-anchor="middle">PC0 · ÷11 · ADC1</text>
+<text class="t-sub" x="786" y="1034" text-anchor="middle">INP10, 16-bit</text>
+<rect class="mask" x="860" y="976" width="184" height="64" rx="6"/>
+<rect class="b-hw" x="860" y="976" width="184" height="64" rx="6"/>
+<rect class="tag-hw-box" x="868" y="982" width="24" height="12" rx="2"/>
+<text class="tag-hw-txt" x="880" y="991" text-anchor="middle">USB</text>
+<text class="t-name" x="952" y="1006" text-anchor="middle">USB OTG FS</text>
+<text class="t-sub" x="952" y="1021" text-anchor="middle">CDC serial, or</text>
+<text class="t-sub" x="952" y="1034" text-anchor="middle">MSC drive</text>
+<rect class="mask" x="1060" y="976" width="184" height="64" rx="6"/>
+<rect class="b-hw" x="1060" y="976" width="184" height="64" rx="6"/>
+<rect class="tag-hw-box" x="1068" y="982" width="20" height="12" rx="2"/>
+<text class="tag-hw-txt" x="1078" y="991" text-anchor="middle">SD</text>
+<text class="t-name" x="1152" y="1006" text-anchor="middle">microSD</text>
+<text class="t-sub" x="1152" y="1021" text-anchor="middle">SDMMC1 · 4-bit · 20 MHz</text>
+<text class="t-sub" x="1152" y="1034" text-anchor="middle">LOGnnnn.BIN · 128 MB</text>
+<rect class="mask" x="860" y="1096" width="184" height="64" rx="6"/>
+<rect class="b-mac" x="860" y="1096" width="184" height="64" rx="6"/>
+<text class="t-name" x="952" y="1119" text-anchor="middle">Capture file</text>
+<text class="t-sub" x="952" y="1134" text-anchor="middle">cat /dev/cu.usbmodem*</text>
+<text class="t-sub" x="952" y="1147" text-anchor="middle">&gt; bb.bin</text>
+<rect class="mask" x="616" y="1096" width="196" height="64" rx="6"/>
+<rect class="b-mac" x="616" y="1096" width="196" height="64" rx="6"/>
+<text class="t-name" x="714" y="1119" text-anchor="middle">Decoder</text>
+<text class="t-sub" x="714" y="1134" text-anchor="middle">tools/blackbox_decode.py</text>
+<text class="t-sub" x="714" y="1147" text-anchor="middle">USB capture or LOG file</text>
+<rect class="mask" x="372" y="1096" width="184" height="64" rx="6"/>
+<rect class="b-mac" x="372" y="1096" width="184" height="64" rx="6"/>
+<text class="t-name" x="464" y="1119" text-anchor="middle">CSV</text>
+<text class="t-sub" x="464" y="1134" text-anchor="middle">--csv out.csv</text>
+<text class="t-sub" x="464" y="1147" text-anchor="middle">one row per record</text>
+<rect class="mask" x="1060" y="1096" width="184" height="64" rx="6"/>
+<rect class="b-mac" x="1060" y="1096" width="184" height="64" rx="6"/>
+<text class="t-name" x="1152" y="1119" text-anchor="middle">fc-firmware SD card</text>
+<text class="t-sub" x="1152" y="1134" text-anchor="middle">drive, storage mode</text>
+<text class="t-sub" x="1152" y="1147" text-anchor="middle">copy LOG files off</text>
+<line class="rule" x1="24" y1="1190" x2="1256" y2="1190"/>
+<text class="t-col" x="24" y="1208">LEGEND</text>
+<path class="a-data" d="M108,1204 H140" marker-end="url(#arch-m-data)"/>
+<text class="t-leg" x="148" y="1208">data</text>
+<path class="a-ctrl" d="M200,1204 H232" marker-end="url(#arch-m-ctrl)"/>
+<text class="t-leg" x="240" y="1208">control / call</text>
+<path class="a-irq" d="M360,1204 H392" marker-end="url(#arch-m-irq)"/>
+<text class="t-leg" x="400" y="1208">interrupt</text>
+<rect class="b-irq" x="508" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="536" y="1208">interrupts</text>
+<rect class="b-loop" x="624" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="652" y="1208">main loop</text>
+<rect class="b-log" x="732" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="760" y="1208">logging</text>
+<rect class="b-hw" x="828" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="856" y="1208">hardware</text>
+<rect class="b-mac" x="932" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="960" y="1208">Mac</text>
+<rect class="n-store" x="1000" y="1198" width="20" height="12" rx="3"/>
+<text class="t-leg" x="1028" y="1208">shared state</text>
 </g>
 </svg>

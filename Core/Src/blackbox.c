@@ -34,7 +34,7 @@ typedef struct __attribute__((packed)) {
     int16_t d[3];
     int16_t thr;        // throttle 0..1, x 10000
     int16_t roll, pitch; // attitude, deg x 100
-    uint16_t spare2;
+    int16_t vbat;       // battery, V x 100; was a zero spare, so older v2 logs read 0
 } blackbox_record_t;
 
 _Static_assert(sizeof(blackbox_record_t) == 64, "record layout changed");
@@ -84,6 +84,7 @@ void blackbox_log(const struct blackbox_frame *f) {
     log.thr = to_i16(f->throttle * 10000.0f);
     log.roll = to_i16(f->roll * 100.0f);
     log.pitch = to_i16(f->pitch * 100.0f);
+    log.vbat = to_i16(f->vbat * 100.0f);
 
     // Both copy, so this local can die on return - and both take the record whole or not
     // at all, which is why a dropped record never splits one in the file.
