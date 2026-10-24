@@ -451,6 +451,16 @@ int main(void)
             sdlog_poll(arming_is_armed());
             battery_update();
 
+            // Battery to the radio at 10 Hz, as Betaflight; the receiver passes it on in its
+            // telemetry slots. Never waits: the UART interrupt feeds the bytes out.
+            static uint32_t crsf_tlm_ms = 0;
+            static uint8_t crsf_tlm[CRSF_BATTERY_FRAME_LEN]; // read by the interrupt until sent
+            if (now_ms - crsf_tlm_ms >= 100 && huart2.gState == HAL_UART_STATE_READY) {
+                crsf_tlm_ms = now_ms;
+                crsf_battery_frame(crsf_tlm, battery_volts());
+                HAL_UART_Transmit_IT(&huart2, crsf_tlm, CRSF_BATTERY_FRAME_LEN);
+            }
+
             HAL_IWDG_Refresh(&hiwdg1);
 
             static uint32_t led_ms = 0;

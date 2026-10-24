@@ -20,4 +20,10 @@ uint32_t crsf_rc_frame_count(void);
 
 uint32_t crsf_take_max_gap(void);
 
+#define CRSF_BATTERY_FRAME_LEN 12
+
+// Battery sensor frame for the radio, written into buf. Only the voltage is measured here;
+// current, mAh and remaining go out as 0. The radio shows the voltage as RxBt.
+void crsf_battery_frame(uint8_t *buf, float volts);
+
 #endif
