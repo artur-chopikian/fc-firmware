@@ -145,6 +145,10 @@ static uint32_t link_lost; // times the link dropped since boot
 static volatile uint8_t link_ok; // set by the 2 kHz loop, not the UART: a dead link stops the UART callbacks
 
 static uint8_t reset_by_watchdog;
+
+// The LEDs are lit by a low pin: blue shone with the pin held low and no battery
+#define LED_ON  GPIO_PIN_RESET
+#define LED_OFF GPIO_PIN_SET
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -453,6 +457,14 @@ int main(void)
             if (now_ms - led_ms >= 250) {
                 led_ms = now_ms;
                 HAL_GPIO_TogglePin(LED_GREEN_GPIO_Port, LED_GREEN_Pin);
+                // Blue (marked ACT): blinks on a low battery, stays lit on a critical one
+                const enum battery_level bl = battery_level();
+                if (bl == BATTERY_LOW) {
+                    HAL_GPIO_TogglePin(LED_BLUE_GPIO_Port, LED_BLUE_Pin);
+                } else {
+                    HAL_GPIO_WritePin(LED_BLUE_GPIO_Port, LED_BLUE_Pin,
+                                      bl == BATTERY_CRITICAL ? LED_ON : LED_OFF);
+                }
             }
         }
 
@@ -471,11 +483,14 @@ int main(void)
                 [SDLOG_OFF] = "off", [SDLOG_RECORDING] = "rec", [SDLOG_FULL] = "full", [SDLOG_FAILED] = "fail",
             };
             const struct sdlog_status *const sd = sdlog_status();
+            static const char *const BATTERY_LEVEL_NAMES[] = {
+                [BATTERY_NONE] = "none", [BATTERY_OK] = "ok", [BATTERY_LOW] = "low", [BATTERY_CRITICAL] = "crit",
+            };
             int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
                                      "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u "
-                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu vbat=%.2f\r\n",
+                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu vbat=%.2f batt=%s\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
@@ -484,7 +499,8 @@ int main(void)
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
                                      (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog,
                                      SDLOG_STATE_NAMES[sd->state], sd->file, sd->fresult, sd->setup_ms,
-                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us(), battery_volts());
+                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us(), battery_volts(),
+                                     BATTERY_LEVEL_NAMES[battery_level()]);
             // snprintf returns the length it wanted, not what fits: a cut line must not
             // send the bytes past the end of text.
             if (len < 0) {
