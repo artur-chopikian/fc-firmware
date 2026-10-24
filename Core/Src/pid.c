@@ -1,4 +1,5 @@
 #include "pid.h"
+#include "clamp.h"
 
 void pid_init(struct pid *pid, float kp, float ki, float kd, float d_alpha, float i_limit) {
     pid->kp = kp;
@@ -33,12 +34,7 @@ float pid_update(struct pid *pid, float setpoint, float measurement, float dt) {
     pid->prev_measurement = measurement;
 
     // I is kept in the struct and clamped: a stuck error must not wind it up forever
-    pid->integral += pid->ki * err * dt;
-    if (pid->integral > pid->i_limit) {
-        pid->integral = pid->i_limit;
-    } else if (pid->integral < -pid->i_limit) {
-        pid->integral = -pid->i_limit;
-    }
+    pid->integral = clampf(pid->integral + pid->ki * err * dt, -pid->i_limit, pid->i_limit);
 
     pid->p_term = p;
     pid->d_term = d;

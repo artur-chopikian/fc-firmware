@@ -1,4 +1,5 @@
 #include "mixer.h"
+#include "clamp.h"
 
 void mixer_mix(float throttle, float roll, float pitch, float yaw, float max_out, float out[4]) {
     // Roll, pitch and yaw factor per motor. Yaw: the frame turns against its props,
@@ -11,13 +12,8 @@ void mixer_mix(float throttle, float roll, float pitch, float yaw, float max_out
     };
 
     for (int i = 0; i < 4; i++) {
-        out[i] = throttle + roll * MIX[i][0] + pitch * MIX[i][1] + yaw * MIX[i][2];
         // Plain clipping: a correction past a limit is partly lost. Airmode comes later,
         // and must spread against max_out, which is why the ceiling lives here.
-        if (out[i] > max_out) {
-            out[i] = max_out;
-        } else if (out[i] < 0.0f) {
-            out[i] = 0.0f;
-        }
+        out[i] = clampf(throttle + roll * MIX[i][0] + pitch * MIX[i][1] + yaw * MIX[i][2], 0.0f, max_out);
     }
 }

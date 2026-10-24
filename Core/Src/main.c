@@ -39,6 +39,7 @@
 #include "pid.h"
 #include "mixer.h"
 #include "angle.h"
+#include "clamp.h"
 #include "sdlog.h"
 #include "usb_device.h"
 #include "usb_mode.h"
@@ -154,9 +155,10 @@ void PeriphCommonClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 // A stick as -1..+1, centre 0. Float before the subtraction: in integers, half a stick
-// (1750 us) would divide down to 0.
+// (1750 us) would divide down to 0. Clamped: the radio sends 989..2011 us, a 2 % overshoot
+// that would carry past every limit scaled from the stick.
 static float stick(uint8_t ch) {
-    return ((float) crsf_to_us(crsf_channel(ch)) - 1500.0f) / 500.0f;
+    return clampf(((float) crsf_to_us(crsf_channel(ch)) - 1500.0f) / 500.0f, -1.0f, 1.0f);
 }
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
@@ -367,8 +369,10 @@ int main(void)
                     : rp_stick[i] * RATE_RP_MAX;
             }
             setpoint[2] = stick(3) * RATE_Y_MAX;
-            // Scaled, not clipped, so the whole stick travel stays useful on the rig
-            throttle = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f * THROTTLE_MAX;
+            // Scaled, not clipped, so the whole stick travel stays useful on the rig. Clamped
+            // before the scaling: after it, 0..1 would let 1.011 x 0.40 = 0.404 through.
+            const float thr_stick = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
+            throttle = clampf(thr_stick, 0.0f, 1.0f) * THROTTLE_MAX;
 
             // No link: the channels read 0, which would be -1.24 of a stick. No command is 0.
             if (!link_ok) {
