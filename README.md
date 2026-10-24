@@ -21,7 +21,7 @@ manual control.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img alt="Firmware architecture: the boot order; the TIM6 interrupt reading the IMU at 2 kHz and the USART2 interrupt parsing CRSF; the main loop running one control cycle per gyro sample, from filtering and arming to the PID, mixer and motor outputs; and the blackbox records going to USB and to a log file on the SD card." src="assets/architecture.svg">
+  <img alt="Firmware architecture: the boot order; the TIM6 interrupt reading the IMU at 2 kHz and the USART2 interrupt parsing CRSF; the main loop running one control cycle per gyro sample, from filtering and arming to the PID, mixer and motor outputs; the blackbox records going to USB and to a log file on the SD card; and the USB storage mode that shows the card on the Mac as a drive." src="assets/architecture.svg">
 </picture>
 
 The diagram is drawn by `tools/architecture_diagram.py`, with every box placed by hand in the script, so it changes
