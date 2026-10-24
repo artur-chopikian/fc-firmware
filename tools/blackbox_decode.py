@@ -19,6 +19,11 @@ in `ticks` while `seq` stays continuous means the aircraft was disarmed: the fir
 only logs while armed, so the loop counter runs on while nothing is written. One
 capture therefore holds as many arm sessions as you flew, and they are split here.
 
+A log from the SD card (LOGnnnn.BIN, copied off the card) holds the same records, one
+file per power-up. The firmware pre-allocates and erases the whole file at boot, so the
+records end at the first whole sector of 0x00 or 0xFF; everything from there is cut.
+Zeros inside a sector pad a session's end to a sector and are skipped like any gap.
+
 Plain struct, no dependencies.
 """
 import argparse, collections, struct, sys
@@ -53,6 +58,18 @@ FLAG_ANGLE = 1 << 2   # v2 firmware with angle mode; 0 before it
 
 LSB_PER_DPS = 16.4   # ICM42688-P at +-2000 dps
 LOOP_US = 500        # 2 kHz
+
+
+SECTOR = 512
+
+
+def trim_erased(data):
+    """Cut an SD log at its first erased sector. A USB capture has none and comes back whole."""
+    for at in range(0, len(data) - SECTOR + 1, SECTOR):
+        s = data[at:at + SECTOR]
+        if s[0] in (0x00, 0xFF) and s.count(s[0]) == SECTOR:
+            return data[:at]
+    return data
 
 
 def decode(data):
@@ -102,7 +119,8 @@ def main():
     ap.add_argument("--show", type=int, default=5, help="print this many records")
     args = ap.parse_args()
 
-    data = open(args.capture, "rb").read()
+    raw = open(args.capture, "rb").read()
+    data = trim_erased(raw)
     recs, texts, skipped = [], [], 0
     for kind, v in decode(data):
         if kind == "rec":
@@ -116,7 +134,9 @@ def main():
         raise SystemExit("no records found - is this the right capture, and is the "
                          "firmware the one with blackbox wired in?")
 
-    print(f"{args.capture}: {len(data)} bytes")
+    print(f"{args.capture}: {len(raw)} bytes")
+    if len(data) != len(raw):
+        print(f"  erased from  {len(data)}  (SD log: the rest was never written)")
     print(f"  records      {len(recs)}")
     print(f"  text lines   {len(texts)}")
     print(f"  bytes outside records  {skipped}  "

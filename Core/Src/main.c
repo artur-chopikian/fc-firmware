@@ -22,7 +22,6 @@
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
-#include "usb_device.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -40,6 +39,10 @@
 #include "pid.h"
 #include "mixer.h"
 #include "angle.h"
+#include "sdlog.h"
+#include "usb_device.h"
+#include "usb_mode.h"
+#include "sdcard.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -116,7 +119,7 @@ static float throttle;    // 0..1, from the throttle stick (step 2)
 static float correction[3]; // from the PIDs (step 3), 0 on the ground (step 4)
 static uint8_t angle_mode;  // from the mode switch, 0 without a link
 
-static char text[256];
+static char text[320];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
@@ -251,13 +254,18 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_USB_DEVICE_Init();
   MX_SPI1_Init();
   MX_TIM6_Init();
   MX_USART2_UART_Init();
   MX_TIM5_Init();
   MX_TIM8_Init();
   /* USER CODE BEGIN 2 */
+  // USB comes up here, not in the generated list: a start asked for by `make sd` brings it
+  // up as a drive and never reaches the loop, the motors or the watchdog
+  if (usb_mode_take_storage_flag()) {
+    usb_mode_run_storage();
+  }
+  MX_USB_DEVICE_Init();
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
@@ -266,6 +274,8 @@ int main(void)
     reset_by_watchdog = __HAL_RCC_GET_FLAG(RCC_FLAG_IWDG1RST) != 0;
     __HAL_RCC_CLEAR_RESET_FLAGS();
 
+  // Before the loop and the watchdog start: it blocks, and no card is not an error
+  sdlog_init();
   imu_init();
   attitude_init(&att);
   //                     kp                   ki                   kd                    d filter      I limit
@@ -424,6 +434,8 @@ int main(void)
                 }
                 blackbox_log(&f);
             }
+            // After the cycle's work, so its few us of card polling never delay a motor update
+            sdlog_poll(arming_is_armed());
 
             HAL_IWDG_Refresh(&hiwdg1);
 
@@ -445,17 +457,24 @@ int main(void)
             frames_before = frames;
             // One line, short enough for a terminal: state, attitude, rate loop, motors, health.
             // jit is the spread of the TIM6 period in us (cycles at 240 MHz).
+            static const char *const SDLOG_STATE_NAMES[] = {
+                [SDLOG_OFF] = "off", [SDLOG_RECORDING] = "rec", [SDLOG_FULL] = "full", [SDLOG_FAILED] = "fail",
+            };
+            const struct sdlog_status *const sd = sdlog_status();
             int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
-                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u\r\n",
+                                     "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u "
+                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
                                      correction[0], correction[1], correction[2],
                                      mot_now[0], mot_now[1], mot_now[2], mot_now[3],
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
-                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog);
+                                     (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog,
+                                     SDLOG_STATE_NAMES[sd->state], sd->file, sd->fresult, sd->setup_ms,
+                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us());
             // snprintf returns the length it wanted, not what fits: a cut line must not
             // send the bytes past the end of text.
             if (len < 0) {
@@ -464,6 +483,15 @@ int main(void)
                 len = (int) sizeof text - 1;
             }
             usb_tx_write((const uint8_t *) text, (uint16_t) len);
+        }
+
+        // `make sd`: on the ground only, and once the log is whole on the card
+        if (usb_mode_storage_requested()) {
+            if (arming_is_armed()) {
+                usb_mode_cancel_request();
+            } else if (sdlog_idle()) {
+                usb_mode_reboot_into_storage();
+            }
         }
 
         usb_tx_flush();
@@ -506,7 +534,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLM = 4;
   RCC_OscInitStruct.PLL.PLLN = 480;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 2;
+  RCC_OscInitStruct.PLL.PLLQ = 12;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_1;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;

@@ -2,6 +2,7 @@
 
 #include "blackbox.h"
 #include "usb_tx.h"
+#include "sdlog.h"
 
 // A capture always begins mid-record, because the terminal is attached at an
 // arbitrary moment. The decoder hunts for this pattern to find the first boundary,
@@ -84,9 +85,14 @@ void blackbox_log(const struct blackbox_frame *f) {
     log.roll = to_i16(f->roll * 100.0f);
     log.pitch = to_i16(f->pitch * 100.0f);
 
-    // usb_tx_write copies, so this local can die on return - and it takes the record
-    // whole or not at all, which is why a dropped record never splits one in the file.
+    // Both copy, so this local can die on return - and both take the record whole or not
+    // at all, which is why a dropped record never splits one in the file.
     usb_tx_write((const uint8_t *) &log, sizeof log);
+    sdlog_write(&log, sizeof log);
+}
+
+int blackbox_is_record(const uint8_t *p) {
+    return (p[0] | (p[1] << 8)) == BLACKBOX_MAGIC; // little-endian, as the record is written
 }
 
 uint32_t blackbox_seq(void) {

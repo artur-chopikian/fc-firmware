@@ -19,6 +19,7 @@ help:
 	@echo "make dfu                check that the board is in DFU mode"
 	@echo "make monitor            open the board's USB serial port (quit: Ctrl-A, K, Y)"
 	@echo "make telemetry          print only the telemetry lines, blackbox bytes dropped (quit: Ctrl-C)"
+	@echo "make sd                 reset the board into USB storage mode: the SD card as a drive"
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make clean              delete build/"
@@ -84,6 +85,13 @@ $(HOST_BUILD)/replay_attitude: test/replay_attitude.c Core/Src/attitude.c Core/I
 
 replay: $(HOST_BUILD)/replay_attitude
 	python3 tools/attitude_replay.py $(LOG) --bin $< $(ARGS)
+
+# The board resets into USB storage mode and the SD card appears as a drive. Ignored while
+# armed. Leave it by unplugging or power-cycling the board.
+sd:
+	@test -n "$(PORT)" || { echo "no /dev/cu.usbmodem* port - is the board plugged in and running?"; exit 1; }
+	@printf 'msc\n' > $(PORT)
+	@echo "asked $(PORT) for storage mode; the card shows up as a drive in a few seconds"
 
 # While armed the port also carries the binary blackbox, which `screen` shows as garbage
 telemetry:

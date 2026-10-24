@@ -55,6 +55,18 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/pid.c
         Core/Inc/angle.h
         Core/Src/angle.c
+        Core/Inc/sdcard.h
+        Core/Src/sdcard.c
+        Core/Inc/sdlog.h
+        Core/Src/sdlog.c
+        Core/Inc/usb_mode.h
+        Core/Src/usb_mode.c
+        lib/usb_msc/usbd_msc.c
+        lib/usb_msc/usbd_msc_bot.c
+        lib/usb_msc/usbd_msc_data.c
+        lib/usb_msc/usbd_msc_scsi.c
+        lib/fatfs/ff.c
+        lib/fatfs/option/unicode.c
 )
 
 # Add STM32CubeMX generated sources
@@ -73,11 +85,14 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    lib/fatfs
+    lib/usb_msc
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
+    MSC_MEDIA_PACKET=8192 # USB storage: 16 sectors per SD read instead of 1
 )
 
 # Remove wrong libob.a library dependency when using cpp files

@@ -33,4 +33,7 @@ void blackbox_log(const struct blackbox_frame *f);
 
 uint32_t blackbox_seq(void);
 
+// Whether `p` is the start of a record: the SD log asks this of a file's first bytes.
+int blackbox_is_record(const uint8_t *p);
+
 #endif
