@@ -27,6 +27,7 @@ struct blackbox_frame {
     float p[3], i[3], d[3]; // PID terms, on the mixer's scale
     float throttle;         // 0..1
     float roll, pitch;      // deg
+    float vbat;             // battery, V
 };
 
 void blackbox_log(const struct blackbox_frame *f);

@@ -36,16 +36,16 @@ MAGIC = 0xA5C3
 V1_FMT = "<HBBHHI3h3h4H"
 
 # What v2 appends, in record order: name, count, scale. A count of 3 is one per axis,
-# named _r, _p, _y. Followed by a uint16 spare.
+# named _r, _p, _y. vbat took the last spare, so v2 logs made before it read 0 there.
 V2_FIELDS = [("sp", 3, 10), ("p", 3, 1e4), ("i", 3, 1e4), ("d", 3, 1e4),
-             ("thr", 1, 1e4), ("roll", 1, 100), ("pitch", 1, 100)]
+             ("thr", 1, 1e4), ("roll", 1, 100), ("pitch", 1, 100), ("vbat", 1, 100)]
 V2_EXTRA = [(f"{name}_{ax}" if n == 3 else name, scale)
             for name, n, scale in V2_FIELDS for ax in ("rpy" if n == 3 else "-")]
 V2_COLS = [col for col, _ in V2_EXTRA]
 
 RECS = {
     1: struct.Struct(V1_FMT),
-    2: struct.Struct(V1_FMT + f"{len(V2_EXTRA)}hH"),
+    2: struct.Struct(V1_FMT + f"{len(V2_EXTRA)}h"),
 }
 EXTRA = {1: [], 2: V2_EXTRA}  # fields past the v1 ones, per version
 assert RECS[1].size == 32 and RECS[2].size == 64

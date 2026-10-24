@@ -41,6 +41,7 @@
 #include "mixer.h"
 #include "angle.h"
 #include "clamp.h"
+#include "battery.h"
 #include "sdlog.h"
 #include "usb_device.h"
 #include "usb_mode.h"
@@ -270,9 +271,7 @@ int main(void)
     usb_mode_run_storage();
   }
   MX_USB_DEVICE_Init();
-  // The ADC measures its own zero offset and subtracts it from then on; uncalibrated, an
-  // H7 ADC reads noticeably off. Blocks for a few ms, so here and not in the loop.
-  HAL_ADCEx_Calibration_Start(&hadc1, ADC_CALIB_OFFSET, ADC_SINGLE_ENDED);
+  battery_init();
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_1);
   HAL_TIM_PWM_Start(&htim5, TIM_CHANNEL_2);
   HAL_TIMEx_PWMN_Start(&htim8, TIM_CHANNEL_2);
@@ -433,6 +432,7 @@ int main(void)
                     .throttle = throttle,
                     .roll = rp_angle[0],
                     .pitch = rp_angle[1],
+                    .vbat = battery_volts_raw(), // unfiltered: the log should show the sag
                 };
                 motors_get(f.motors); // what the timers got, clamping included
                 for (int i = 0; i < 3; i++) {
@@ -445,6 +445,7 @@ int main(void)
             }
             // After the cycle's work, so its few us of card polling never delay a motor update
             sdlog_poll(arming_is_armed());
+            battery_update();
 
             HAL_IWDG_Refresh(&hiwdg1);
 
@@ -470,19 +471,11 @@ int main(void)
                 [SDLOG_OFF] = "off", [SDLOG_RECORDING] = "rec", [SDLOG_FULL] = "full", [SDLOG_FAILED] = "fail",
             };
             const struct sdlog_status *const sd = sdlog_status();
-            // Battery on PC0 through the board's 1:11 divider (hwdef.dat HAL_BATT_VOLT_SCALE).
-            // Polled: (810.5 + 8.5) cycles at 64 MHz is ~13 us, once a second, outside the cycle.
-            uint32_t adc = 0;
-            HAL_ADC_Start(&hadc1);
-            if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
-                adc = HAL_ADC_GetValue(&hadc1);
-            }
-            const float vbat = (float) adc / 65535.0f * 3.3f * 11.0f;
             int len = snprintf(text, sizeof text,
                                      "arm=%u ang=%u sw=%4u lnk=%u lost=%lu fps=%3lu gap=%3lu thr=%.2f att=%+5.1f %+5.1f sp=%+4.0f %+4.0f %+4.0f "
                                      "cor=%+.3f %+.3f %+.3f mot=%4u %4u %4u %4u "
                                      "ovr=%lu err=%lu drp=%lu jit=%.1f wdg=%u "
-                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu adc=%lu vbat=%.2f\r\n",
+                                     "sd=%s log=%u fr=%u setup=%lu kb=%lu sdd=%lu irq=%lu vbat=%.2f\r\n",
                                      arming_is_armed(), angle_mode, crsf_channel(4), link_ok, link_lost, fps, crsf_take_max_gap(), throttle,
                                      att.roll * RAD_TO_DEG, att.pitch * RAD_TO_DEG,
                                      setpoint[0], setpoint[1], setpoint[2],
@@ -491,7 +484,7 @@ int main(void)
                                      gyro_overrun, gyro_err, usb_tx_dropped(),
                                      (float) (max_cyc - min_cyc) / 240.0f, reset_by_watchdog,
                                      SDLOG_STATE_NAMES[sd->state], sd->file, sd->fresult, sd->setup_ms,
-                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us(), adc, vbat);
+                                     sd->written / 1024u, sd->dropped, sdcard_irq_max_us(), battery_volts());
             // snprintf returns the length it wanted, not what fits: a cut line must not
             // send the bytes past the end of text.
             if (len < 0) {
