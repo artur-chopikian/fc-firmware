@@ -7,8 +7,8 @@ and may be slid ±10 mm fore and aft to balance it, so the mid ring is 266 mm in
 
 `rig.scad` is parametric: every size is a variable at the top. Open it in OpenSCAD and press F5; pick a view in
 Window → Customizer (`assembly`, `print_all`, or any single part). `make rig` exports one STL per part to `stl/`.
-`make rig-share` packs them for whoever prints, with notes in Ukrainian, into `share/`: `gimbal-fit-test.zip`
-(print this first) and `gimbal-preview.zip` (the whole set, to look at — final sizes come after the fit test).
+`make rig-share` packs them for whoever prints, with notes in Ukrainian, into `share/`: `gimbal-fit-623.zip`
+(the current fit test) and `gimbal-preview.zip` (the whole set, to look at — final sizes come after the fit test).
 
 Mid ring 266 mm inside, outer ring 330 mm outside, ~380 mm tall on its foot. What was checked is at the end.
 
@@ -23,6 +23,9 @@ so the press fits are measured on this printer, not guessed.
    `608` seats 22.0–22.2 **standing**, as in the foot. Pick the smallest seat a bearing presses into by thumb
    without a hammer, the smallest hole a screw passes freely, the smallest trap a nut slides into. Set `brg_d`,
    `m3_nut`, `m3`, `m8_nut`, `m8`, `yaw_d` in `rig.scad` and run `make rig`
+   **Result, 2026-10-26** (Ender 3 SE, PETG): 608 → 22.2, N8 → 13.2, N3 → 5.8, M8 → 8.3, M3 → 3.4, all set. The 623
+   went into none of the seats, not even 10.2 with the sagging top cut away; the seats now have a 45° teardrop top
+   that prints without a bridge, and `fit_623` tries them at 10.2–10.6
 2. `pivot_test` (two blocks, 27 × 22 × 18 mm), printed after step 1 with the chosen sizes, with one `shim` and one
    `collar_pitch`: assemble a real pivot — M3 × 35, shim (step to the bearing), 623 in the seat, collar (step to the
    bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, so will the four ring pivots

@@ -9,7 +9,7 @@
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 // Pick a view in Window > Customizer, or edit the line below.
-part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, pivot_test]
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test]
                    
 
 // ---- the drone --------------------------------------------------------------------------
@@ -24,17 +24,17 @@ drop         = 35;                // holder plate top below the pitch axis: deep
 // 623 (3 x 10 x 4): inner ring 4.8 across, abutment 4.2-5.1 - wider than 5.1 touches the
 // seal, which is fixed to the outer ring. 608 (8 x 22 x 7): abutment 10-10.5.
 // DIN 7985 M3 head 6.0 x 2.4; DIN 934 nut M3 5.5 AF x 2.4, M8 13 AF x 6.5; DIN 912 M8 head
-// 13 x 8. The fit values below are a starting point: print fit_test and set them from it.
+// 13 x 8. Fit values from fit_test on the friend's Ender 3 SE in PETG, 2026-10-26.
 brg_d        = 10.1;  brg_w = 4;      // 623 seat: a press fit
 brg_pass     = 8.0;                   // past the seat: holds the outer race, clears the collar
 inner_touch  = 4.8;                   // what may touch a 623 inner ring
 m3           = 3.4;                   // M3 clearance hole
-m3_nut       = 5.9;   m3_nut_h = 3;   // M3 nut trap, across flats
+m3_nut       = 5.8;   m3_nut_h = 3;   // M3 nut trap, across flats
 m3_head_h    = 2.4;
-yaw_d        = 22.1;  yaw_w = 7;      // 608 seat
+yaw_d        = 22.2;  yaw_w = 7;      // 608 seat
 yaw_pass     = 17;                    // under the 608: holds the outer race, passes the spacer
 yaw_touch    = 10.2;                  // what may touch the 608 inner ring
-m8           = 8.6;   m8_nut = 13.4;  m8_nut_h = 6.5;
+m8           = 8.3;   m8_nut = 13.2;  m8_nut_h = 6.5;
 m8_len       = 30;
 tie          = 4;                     // zip-tie holes for locking an axis
 
@@ -82,6 +82,10 @@ $fn = 64;
 
 // ---- helpers ----------------------------------------------------------------------------
 module hex(af, h) { cylinder(d = af / cos(30), h = h, $fn = 6); }
+// A horizontal press-fit seat. A round hole's top sags when printed and pinches the bearing;
+// a 45° point on top prints without bridging. Along +z like a cylinder, point towards -x,
+// which rotate([0, 90, 0]) turns up.
+module tear(d, h) { linear_extrude(h) hull() { circle(d = d); translate([-d / 2 * sqrt(2), 0]) square(0.01, center = true); } }
 
 // A ring in the XY plane, from angle a0 to a1.
 module arc(r_in, r_out, t, a0, a1) {
@@ -99,7 +103,7 @@ module boss_block(a, r_in, r_out) {
 // Bearing side of a pivot: seat open at the outer face, a narrower hole the rest of the way.
 module bearing_cut(a, r_in, r_out) {
     at(a, r_in - 1) rotate([0, 90, 0]) cylinder(d = brg_pass, h = r_out - r_in + 2);
-    at(a, r_out - brg_w) rotate([0, 90, 0]) cylinder(d = brg_d, h = brg_w + 1);
+    at(a, r_out - brg_w) rotate([0, 90, 0]) tear(brg_d, brg_w + 1);
 }
 
 // Bolt side of a pivot: M3 through, the nut trapped at the inner face.
@@ -347,13 +351,28 @@ module pivot_test() {
     difference() {
         translate([ring_w + pivot_gap, 0, 0]) cube(blk);
         translate([ring_w + pivot_gap - 1, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = brg_pass, h = ring_w + 2);
-        translate([2 * ring_w + pivot_gap - brg_w, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = brg_d, h = brg_w + 1);
+        translate([2 * ring_w + pivot_gap - brg_w, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) tear(brg_d, brg_w + 1);
     }
     // inner member: the nut trap on its inner face (x = 0)
     difference() {
         cube(blk);
         translate([-1, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) cylinder(d = m3, h = ring_w + 2);
         translate([-0.01, boss_l / 2, boss_t / 2]) rotate([0, 90, 0]) rotate([0, 0, 30]) hex(m3_nut, m3_nut_h);
+    }
+}
+
+// fit_test's round 623 seats were all too tight, even with the sag cut away from 10.1.
+// Teardrop seats, as now on the rings, from 10.2 up.
+module fit_623() {
+    pitch = 15; n = 5; dep = 8; h = ring_t; w = 6 + n * pitch;
+    difference() {
+        cube([w, dep, h]);
+        for (i = [0 : n - 1]) {
+            x = 6 + pitch / 2 + i * pitch; d = 10.2 + i * 0.1;
+            translate([x, -1, h / 2]) rotate([-90, 0, 0]) rotate([0, 0, 90]) tear(d, brg_w + 1);
+            translate([x, -1, h / 2]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = dep + 2);
+            translate([x - 5, 1, h - 0.6]) linear_extrude(1) text(str(d), size = 3);
+        }
     }
 }
 
@@ -490,6 +509,8 @@ if (part == "print_all") {
     spacer(1);                                  // print 2: with these, any height 0-28 mm
 } else if (part == "fit_test") {
     fit_test();
+} else if (part == "fit_623") {
+    fit_623();
 } else if (part == "pivot_test") {
     pivot_test();                               // as drawn: holes horizontal, as on the rings
 }

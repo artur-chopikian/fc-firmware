@@ -95,7 +95,7 @@ telemetry:
 RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
              holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
              collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
-             fit_test pivot_test
+             fit_test fit_623 pivot_test
 
 rig:
 	@mkdir -p hardware/rig/stl
@@ -105,17 +105,17 @@ rig:
 	done
 
 
-# Zips to send to whoever prints: the fit test alone, and the whole set for a look. Run after `make rig`
+# Zips to send to whoever prints: the current fit test alone, and the whole set for a look. Run after `make rig`
 RIG_SHARE = hardware/rig/share
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
-	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-test $(RIG_SHARE)/tmp/gimbal-preview/stl
-	@cp hardware/rig/stl/fit_test.stl $(RIG_SHARE)/tmp/gimbal-fit-test/
-	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-test/README.txt
+	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-623 $(RIG_SHARE)/tmp/gimbal-preview/stl
+	@cp hardware/rig/stl/fit_623.stl $(RIG_SHARE)/tmp/gimbal-fit-623/
+	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-623/README.txt
 	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
 	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
 	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
-	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-test.zip gimbal-fit-test && zip -qrX ../gimbal-preview.zip gimbal-preview
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-623.zip gimbal-fit-623 && zip -qrX ../gimbal-preview.zip gimbal-preview
 	@rm -rf $(RIG_SHARE)/tmp
 	@ls -l $(RIG_SHARE)/*.zip
 
