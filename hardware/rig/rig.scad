@@ -25,7 +25,7 @@ drop         = 35;                // holder plate top below the pitch axis: deep
 // seal, which is fixed to the outer ring. 608 (8 x 22 x 7): abutment 10-10.5.
 // DIN 7985 M3 head 6.0 x 2.4; DIN 934 nut M3 5.5 AF x 2.4, M8 13 AF x 6.5; DIN 912 M8 head
 // 13 x 8. Fit values from fit_test on the friend's Ender 3 SE in PETG, 2026-10-26.
-brg_d        = 10.1;  brg_w = 4;      // 623 seat: a press fit
+brg_d        = 10.2;  brg_w = 4;      // 623 seat: a press fit
 brg_pass     = 8.0;                   // past the seat: holds the outer race, clears the collar
 inner_touch  = 4.8;                   // what may touch a 623 inner ring
 m3           = 3.4;                   // M3 clearance hole

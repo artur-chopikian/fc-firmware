@@ -25,7 +25,7 @@ so the press fits are measured on this printer, not guessed.
    `m3_nut`, `m3`, `m8_nut`, `m8`, `yaw_d` in `rig.scad` and run `make rig`
    **Result, 2026-10-26** (Ender 3 SE, PETG): 608 → 22.2, N8 → 13.2, N3 → 5.8, M8 → 8.3, M3 → 3.4, all set. The 623
    went into none of the seats, not even 10.2 with the sagging top cut away; the seats now have a 45° teardrop top
-   that prints without a bridge, and `fit_623` tries them at 10.2–10.6
+   that prints without a bridge, and `fit_623` (10.2–10.6) set 623 → 10.2: pressed by thumb, 10.3 falls out
 2. `pivot_test` (two blocks, 27 × 22 × 18 mm), printed after step 1 with the chosen sizes, with one `shim` and one
    `collar_pitch`: assemble a real pivot — M3 × 35, shim (step to the bearing), 623 in the seat, collar (step to the
    bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, so will the four ring pivots
