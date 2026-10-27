@@ -109,13 +109,16 @@ rig:
 RIG_SHARE = hardware/rig/share
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
-	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-623 $(RIG_SHARE)/tmp/gimbal-preview/stl
+	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-623 $(RIG_SHARE)/tmp/gimbal-pivot-test $(RIG_SHARE)/tmp/gimbal-preview/stl
 	@cp hardware/rig/stl/fit_623.stl $(RIG_SHARE)/tmp/gimbal-fit-623/
 	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-623/README.txt
+	@cd hardware/rig/stl && cp pivot_test.stl shim.stl collar_pitch.stl collar_pitch_short.stl collar_pitch_long.stl ../share/tmp/gimbal-pivot-test/
+	@cp $(RIG_SHARE)/pivot-test.txt $(RIG_SHARE)/tmp/gimbal-pivot-test/README.txt
+	@cp $(RIG_SHARE)/pivot-section.png $(RIG_SHARE)/tmp/gimbal-pivot-test/
 	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
 	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
 	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
-	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-623.zip gimbal-fit-623 && zip -qrX ../gimbal-preview.zip gimbal-preview
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-623.zip gimbal-fit-623 && zip -qrX ../gimbal-pivot-test.zip gimbal-pivot-test && zip -qrX ../gimbal-preview.zip gimbal-preview
 	@rm -rf $(RIG_SHARE)/tmp
 	@ls -l $(RIG_SHARE)/*.zip
 

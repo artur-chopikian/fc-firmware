@@ -7,7 +7,7 @@ and may be slid ±10 mm fore and aft to balance it, so the mid ring is 266 mm in
 
 `rig.scad` is parametric: every size is a variable at the top. Open it in OpenSCAD and press F5; pick a view in
 Window → Customizer (`assembly`, `print_all`, or any single part). `make rig` exports one STL per part to `stl/`.
-`make rig-share` packs them for whoever prints, with notes in Ukrainian, into `share/`: `gimbal-fit-623.zip`
+`make rig-share` packs them for whoever prints, with notes in Ukrainian, into `share/`: `gimbal-fit-623.zip`, `gimbal-pivot-test.zip`
 (the current fit test) and `gimbal-preview.zip` (the whole set, to look at — final sizes come after the fit test).
 
 Mid ring 266 mm inside, outer ring 330 mm outside, ~380 mm tall on its foot. What was checked is at the end.
@@ -28,7 +28,8 @@ so the press fits are measured on this printer, not guessed.
    that prints without a bridge, and `fit_623` (10.2–10.6) set 623 → 10.2: pressed by thumb, 10.3 falls out
 2. `pivot_test` (two blocks, 27 × 22 × 18 mm), printed after step 1 with the chosen sizes, with one `shim` and one
    `collar_pitch`: assemble a real pivot — M3 × 35, shim (step to the bearing), 623 in the seat, collar (step to the
-   bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, so will the four ring pivots
+   bearing), inner block, nut. Tightened, it must turn freely with no play. If it does, so will the four ring pivots.
+   The archive has the short and long collars too; `share/pivot-section.png` is the stack cut in half
 
 Printer: Ender 3 SE, 220 × 220 mm bed, 0.4 mm nozzle, PETG. **Every STL is exported lying as it goes on the bed** —
 nothing to rotate or support in the slicer: a ring quarter turned to run corner to corner fits a 165 mm square, the
