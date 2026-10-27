@@ -114,7 +114,7 @@ rig-share:
 	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-623/README.txt
 	@cd hardware/rig/stl && cp pivot_test.stl shim.stl collar_pitch.stl collar_pitch_short.stl collar_pitch_long.stl ../share/tmp/gimbal-pivot-test/
 	@cp $(RIG_SHARE)/pivot-test.txt $(RIG_SHARE)/tmp/gimbal-pivot-test/README.txt
-	@cp $(RIG_SHARE)/pivot-section.png $(RIG_SHARE)/tmp/gimbal-pivot-test/
+	@cp $(RIG_SHARE)/pivot-*.png $(RIG_SHARE)/tmp/gimbal-pivot-test/
 	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
 	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
 	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
