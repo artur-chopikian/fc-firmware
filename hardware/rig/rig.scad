@@ -449,8 +449,6 @@ module print_all() {
     translate([470, 320, 0]) label("shim x6");
     for (i = [0 : 1]) translate([550 + i * 20, 320, 0]) yaw_spacer();
     translate([545, 320, 0]) label("yaw_spacer x2");
-    translate([620, 300, 0]) { fit_test(); translate([0, 0, 0]) label("fit_test - first"); }
-    translate([760, 300, 0]) { pivot_test(); label("pivot_test - second"); }
 }
 
 if (part == "print_all") {

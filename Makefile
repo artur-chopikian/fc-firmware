@@ -22,7 +22,7 @@ help:
 	@echo "make test               build and run the host-side tests in test/ (no board needed)"
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make rig                export the test gimbal's printable parts to hardware/rig/stl/"
-	@echo "make rig-share          pack the STLs into zips for the printer, in hardware/rig/share/"
+	@echo "make rig-share          pack the STLs into one zip for the printer, in hardware/rig/share/"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -105,20 +105,19 @@ rig:
 	done
 
 
-# Zips to send to whoever prints: the current fit test alone, and the whole set for a look. Run after `make rig`
+# The zip for whoever prints: every part once, named with how many to print, split by infill. Run after `make rig`
 RIG_SHARE = hardware/rig/share
+RIG_PLAIN = 2:outer_ring_pivot 1:outer_ring_top 1:outer_ring_bottom 2:mid_ring_pin 2:mid_ring_bearing 1:holder \
+            1:base 1:yaw_cap 8:outer_splice 8:mid_splice 4:spacer_5 3:spacer_2 2:spacer_1
+RIG_SOLID = 2:collar_roll 2:collar_roll_short 2:collar_roll_long 2:collar_pitch 2:collar_pitch_short \
+            2:collar_pitch_long 6:shim 2:yaw_spacer
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
-	@mkdir -p $(RIG_SHARE)/tmp/gimbal-fit-623 $(RIG_SHARE)/tmp/gimbal-pivot-test $(RIG_SHARE)/tmp/gimbal-preview/stl
-	@cp hardware/rig/stl/fit_623.stl $(RIG_SHARE)/tmp/gimbal-fit-623/
-	@cp $(RIG_SHARE)/fit-test.txt $(RIG_SHARE)/tmp/gimbal-fit-623/README.txt
-	@cd hardware/rig/stl && cp pivot_test.stl shim.stl collar_pitch.stl collar_pitch_short.stl collar_pitch_long.stl ../share/tmp/gimbal-pivot-test/
-	@cp $(RIG_SHARE)/pivot-test.txt $(RIG_SHARE)/tmp/gimbal-pivot-test/README.txt
-	@cp $(RIG_SHARE)/pivot-*.png $(RIG_SHARE)/tmp/gimbal-pivot-test/
-	@cp hardware/rig/stl/*.stl $(RIG_SHARE)/tmp/gimbal-preview/stl/
-	@cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $(RIG_SHARE)/tmp/gimbal-preview/
-	@cp $(RIG_SHARE)/preview.txt "$(RIG_SHARE)/tmp/gimbal-preview/ПРОЧИТАЙ.txt"
-	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-fit-623.zip gimbal-fit-623 && zip -qrX ../gimbal-pivot-test.zip gimbal-pivot-test && zip -qrX ../gimbal-preview.zip gimbal-preview
+	@d=$(RIG_SHARE)/tmp/gimbal-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
+	for e in $(RIG_PLAIN); do cp hardware/rig/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	for e in $(RIG_SOLID); do cp hardware/rig/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $$d/ && cp $(RIG_SHARE)/print.txt $$d/README.txt
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-print.zip gimbal-print
 	@rm -rf $(RIG_SHARE)/tmp
 	@ls -l $(RIG_SHARE)/*.zip
 
