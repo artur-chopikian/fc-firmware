@@ -265,13 +265,15 @@ module yaw_cap() {
 // ---- small parts ------------------------------------------------------------------------
 // Collar: from the inner member to the bearing's inner race, stepped down to inner_touch
 // for the last step_h so it never reaches the seal.
-module collar(len) {
+// marks: grooves down the side, since 0.3 mm in length can't be seen: none nominal, 1 short, 2 long.
+module collar(len, marks = 0) {
     difference() {
         union() {
             cylinder(d = collar_main, h = len - step_h);
             cylinder(d = inner_touch, h = len);
         }
         translate([0, 0, -1]) cylinder(d = small_bore, h = len + 2);
+        for (i = [0 : marks - 1]) rotate([0, 0, i * 40]) translate([collar_main / 2, 0, -1]) cylinder(d = 1.2, h = len - step_h + 1, $fn = 16);
     }
 }
 collar_roll_len  = ring_gap + ring_w - brg_w;   // mid ring face to the roll bearing: 16
@@ -440,8 +442,8 @@ module print_all() {
     translate([20, 330, 0]) translate([0, -32, 0]) label("outer_splice x8");
     for (i = [0 : 7]) translate([210 + i * 22, 330, 0]) translate([-(mid_r_in + mid_r_out) / 2, 30, 0]) splice(mid_r_in, mid_r_out);
     translate([210, 330, 0]) translate([0, -32, 0]) label("mid_splice x8");
-    for (i = [0 : 5]) translate([400 + i * 10, 320, 0]) collar(collar_roll_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj);
-    for (i = [0 : 5]) translate([400 + i * 10, 335, 0]) collar(collar_pitch_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj);
+    for (i = [0 : 5]) translate([400 + i * 10, 320, 0]) collar(collar_roll_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj, [1, 1, 0, 0, 2, 2][i]);
+    for (i = [0 : 5]) translate([400 + i * 10, 335, 0]) collar(collar_pitch_len + [-1, -1, 0, 0, 1, 1][i] * collar_adj, [1, 1, 0, 0, 2, 2][i]);
     translate([400, 320, 0]) label("collars x12");
     for (i = [0 : 5]) translate([470 + i * 11, 320, 0]) shim();
     translate([470, 320, 0]) label("shim x6");
@@ -486,15 +488,15 @@ if (part == "print_all") {
 } else if (part == "collar_roll") {
     collar(collar_roll_len);                    // print 2, step up
 } else if (part == "collar_roll_short") {
-    collar(collar_roll_len - collar_adj);       // print 2
+    collar(collar_roll_len - collar_adj, 1);    // print 2, one groove
 } else if (part == "collar_roll_long") {
-    collar(collar_roll_len + collar_adj);       // print 2
+    collar(collar_roll_len + collar_adj, 2);    // print 2, two grooves
 } else if (part == "collar_pitch") {
     collar(collar_pitch_len);                   // print 2, step up
 } else if (part == "collar_pitch_short") {
-    collar(collar_pitch_len - collar_adj);      // print 2
+    collar(collar_pitch_len - collar_adj, 1);   // print 2, one groove
 } else if (part == "collar_pitch_long") {
-    collar(collar_pitch_len + collar_adj);      // print 2
+    collar(collar_pitch_len + collar_adj, 2);   // print 2, two grooves
 } else if (part == "yaw_cap") {
     yaw_cap();                                  // print 1
 } else if (part == "shim") {
