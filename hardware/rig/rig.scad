@@ -387,7 +387,7 @@ s_tower_y = 100;                // tower inner face
 s_ear_y   = s_tower_y - pivot_gap;
 s_axis_h  = 130;                // board to axis: a prop pointing straight down (115) still clears
 s_post_w  = 30;                 // tower width across the axis; also how high it prints
-s_foot    = [60, 70, 8];        // x (from the post's edge), y, thickness
+s_foot    = [60, 80, 8];        // x (from the post's edge), y, thickness
 s_ear     = [32, 12];           // holder ear width (x) and thickness (y)
 
 // One tower, drawn for y > 0; the other is the same part turned round. Feet screw to a board.
@@ -401,13 +401,14 @@ module single_tower() {
             for (m = [0, 1]) translate([0, (y0 + y1) / 2, 0]) mirror([0, m, 0]) translate([0, -(y0 + y1) / 2, 0])
                 hull() {                                                                       // brace
                     translate([x0, y1 - 0.01, z0]) cube([s_post_w, 0.01, 60]);
-                    translate([x0, fy0 + s_foot[1] - 0.01, z0]) cube([s_post_w, 0.01, s_foot[2]]);
+                    translate([x0, fy0 + s_foot[1] - 14, z0]) cube([s_post_w, 0.01, s_foot[2]]);   // stops short: room for a screw
                 }
         }
         translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
         // the seat's point towards +x, which is up as the tower prints on its side
         translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
-        for (x = [0, 30], y = [fy0 + 8, fy0 + s_foot[1] - 8]) translate([x, y, z0 - 1]) cylinder(d = 4.5, h = 20);
+        for (p = [[0, 7], [0, s_foot[1] - 7], [32, s_foot[1] / 2 - 20], [32, s_foot[1] / 2 + 20]])   // wood screws, all clear of the post
+            translate([p[0], fy0 + p[1], z0 - 1]) cylinder(d = 4.5, h = s_foot[2] + 2);
     }
 }
 

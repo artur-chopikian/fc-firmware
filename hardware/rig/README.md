@@ -162,12 +162,12 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
 
 - **Towers** stand 100 mm either side of the centre: turning about Y, a prop never reaches past |y| = 93 mm at any
   angle, so they can be far closer than the gimbal's rings. Axis 130 mm above the board, so a prop pointing straight
-  down (115 mm) clears it. Each prints on its side (145 × 70 × 60), the 623 seat horizontal with its teardrop up, as
+  down (115 mm) clears it. Each prints on its side (145 × 80 × 60), the 623 seat horizontal with its teardrop up, as
   calibrated
 - **Holder**: the gimbal holder's plate, strap slots and `drop`, with an arm each way to an ear on the axis
   (194 × 44 × 56, fits the bed straight). The spacers are the gimbal's
 - **Pivots** are exactly the `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut
-- **Base**: a board, about 300 × 120 mm or larger, the towers screwed to it with four wood screws each (4.5 mm holes),
+- **Base**: a board, about 300 × 120 mm or larger, the towers screwed to it with four wood screws each (4.5 mm holes, clear of the post and braces),
   the board clamped to the table. Assemble the holder between the towers first and screw the towers down after: the
   holder lines the two bearings up, and with the towers placed by it nothing is clamped sideways, so the short and long
   collars are not needed
