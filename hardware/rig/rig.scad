@@ -391,8 +391,8 @@ s_foot    = [75, 80, 8];        // x (from the post's far edge), y, thickness: a
 s_pocket  = [42, 3];           // clamp pad socket in the wing: 42 square takes the 40 x 30 pad either way, 3 deep
 s_ear     = [20, 12];           // holder ear width (x) and thickness (y): narrow, 13 mm from the props
 
-// One tower, drawn for y > 0; the other is the same part turned round. Each foot is clamped to the
-// table edge on its wing, right beside the post and outboard of |y| 93 where no prop reaches, or screwed to a board.
+// One tower, drawn for y > 0; the other is its mirror image. Each foot is clamped to the
+// table edge on its wing, right beside the post and outboard of |y| 93 where no prop reaches.
 module single_tower() {
     y0 = s_tower_y; y1 = y0 + ring_w; z0 = -s_axis_h; x0 = -s_post_w / 2;
     fy0 = (y0 + y1) / 2 - s_foot[1] / 2;
@@ -403,7 +403,7 @@ module single_tower() {
             for (m = [0, 1]) translate([0, (y0 + y1) / 2, 0]) mirror([0, m, 0]) translate([0, -(y0 + y1) / 2, 0])
                 hull() {                                                                       // brace
                     translate([x0, y1 - 0.01, z0]) cube([s_post_w, 0.01, 60]);
-                    translate([x0, fy0 + s_foot[1] - 14, z0]) cube([s_post_w, 0.01, s_foot[2]]);   // stops short: room for a screw
+                    translate([x0, fy0 + s_foot[1] - 14, z0]) cube([s_post_w, 0.01, s_foot[2]]);   // stops short: inboard, a longer one would reach into the props' sweep
                 }
         }
         translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
@@ -411,9 +411,6 @@ module single_tower() {
         translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
         // the clamp's pad slides in from the table edge; outboard of |y| 93, and the table carries it from below
         translate([s_post_w / 2, s_tower_y, z0 + s_foot[2] - s_pocket[1]]) cube([s_foot[0], s_pocket[0], s_pocket[1] + 1]);
-        // wood screws, clear of the post and braces and not under the holder arms, which block x = 0 inboard
-        for (p = [[0, s_foot[1] - 7], [32, 7], [32, s_foot[1] / 2], [32, s_foot[1] - 7]])
-            translate([p[0], fy0 + p[1], z0 - 1]) cylinder(d = 4.5, h = s_foot[2] + 2);
     }
 }
 

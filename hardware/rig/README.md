@@ -173,8 +173,8 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
 - **Base**: the table itself, the axis along its edge and each tower held by its own clamp, so two clamps. Each foot
   has a flat 45 × 80 mm wing beside the post, its end at the table edge; the clamp's 40 × 30 pad slides into a 42 × 42 × 3
   socket in the wing, open to the table edge, right beside the post and outboard of |y| 100, where no prop reaches.
-  The two towers are mirror images, so both wings face the same edge. The four 4.5 mm holes per foot still
-  take wood screws, for a board instead. Assemble
+  The two towers are mirror images, so both wings face the same edge.
+  Assemble
   the holder between the towers first and clamp the towers after: the holder lines the two bearings up, and with the
   towers placed by it nothing is pushed sideways, so the short and long collars are not needed
 - Roll is tested by strapping the drone on turned 90°; the straps cross both ways
