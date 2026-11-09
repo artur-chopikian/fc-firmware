@@ -153,3 +153,32 @@ one is at hand.
 - Not checked by any model: how this printer prints holes — that is what `fit_test` is for; the bearings' inner
   ring sizes on the actual CX / EXL parts; the strength of the printed rings under full thrust; whether the slicer
   wants supports anywhere; how the straps run round this frame
+
+## Single-axis variant
+
+The simple one, for when the gimbal's large parts are a problem to print: the drone turns about one axis between two
+towers, and every part is smaller than the bed and prints flat. `make rig` exports `single_tower` and `single_holder`;
+`make rig-share` packs `share/single-print.zip`. In OpenSCAD the view is `single_assembly`.
+
+- **Towers** stand 100 mm either side of the centre: turning about Y, a prop never reaches past |y| = 93 mm at any
+  angle, so they can be far closer than the gimbal's rings. Axis 130 mm above the board, so a prop pointing straight
+  down (115 mm) clears it. Each prints on its side (145 × 70 × 60), the 623 seat horizontal with its teardrop up, as
+  calibrated
+- **Holder**: the gimbal holder's plate, strap slots and `drop`, with an arm each way to an ear on the axis
+  (194 × 44 × 56, fits the bed straight). The spacers are the gimbal's
+- **Pivots** are exactly the `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut
+- **Base**: a board, about 300 × 120 mm or larger, the towers screwed to it with four wood screws each (4.5 mm holes),
+  the board clamped to the table. Assemble the holder between the towers first and screw the towers down after: the
+  holder lines the two bearings up, and with the towers placed by it nothing is clamped sideways, so the short and long
+  collars are not needed
+- Roll is tested by strapping the drone on turned 90°; the straps cross both ways
+
+| Part | Count |
+|------|------:|
+| `single_tower` | 2 |
+| `single_holder` | 1 |
+| `collar_pitch` (100 %) | 2 |
+| `shim` (100 %) | 2 (+2 spare) |
+| `spacer_5` · `spacer_2` · `spacer_1` | 4 · 3 · 2 |
+
+Hardware: 2 × 623, 2 × M3 × 35 with nuts, 8 wood screws ~4 × 20, a board, the clamp.

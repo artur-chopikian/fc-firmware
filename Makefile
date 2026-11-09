@@ -95,7 +95,7 @@ telemetry:
 RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
              holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
              collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
-             fit_test fit_623 pivot_test
+             fit_test fit_623 pivot_test single_tower single_holder
 
 rig:
 	@mkdir -p hardware/rig/stl
@@ -105,19 +105,26 @@ rig:
 	done
 
 
-# The zip for whoever prints: every part once, named with how many to print, split by infill. Run after `make rig`
+# The zips for whoever prints, gimbal and single-axis: every part once, named with how many to print, split by infill. Run after `make rig`
 RIG_SHARE = hardware/rig/share
 RIG_PLAIN = 2:outer_ring_pivot 1:outer_ring_top 1:outer_ring_bottom 2:mid_ring_pin 2:mid_ring_bearing 1:holder \
             1:base 1:yaw_cap 8:outer_splice 8:mid_splice 4:spacer_5 3:spacer_2 2:spacer_1
 RIG_SOLID = 2:collar_roll 2:collar_roll_short 2:collar_roll_long 2:collar_pitch 2:collar_pitch_short \
             2:collar_pitch_long 6:shim 2:yaw_spacer
+# The single-axis rig: towers screwed to a board, the gimbal's pivots
+SINGLE_PLAIN = 2:single_tower 1:single_holder 4:spacer_5 3:spacer_2 2:spacer_1
+SINGLE_SOLID = 2:collar_pitch 4:shim
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
 	@d=$(RIG_SHARE)/tmp/gimbal-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
 	for e in $(RIG_PLAIN); do cp hardware/rig/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
 	for e in $(RIG_SOLID); do cp hardware/rig/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
 	cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $$d/ && cp $(RIG_SHARE)/print.txt $$d/README.txt
-	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-print.zip gimbal-print
+	@d=$(RIG_SHARE)/tmp/single-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
+	for e in $(SINGLE_PLAIN); do cp hardware/rig/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	for e in $(SINGLE_SOLID); do cp hardware/rig/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	cp $(RIG_SHARE)/single-assembly.png $$d/ && cp $(RIG_SHARE)/single-print.txt $$d/README.txt
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-print.zip gimbal-print && zip -qrX ../single-print.zip single-print
 	@rm -rf $(RIG_SHARE)/tmp
 	@ls -l $(RIG_SHARE)/*.zip
 

@@ -9,7 +9,7 @@
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 // Pick a view in Window > Customizer, or edit the line below.
-part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test]
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test, single_assembly, single_tower, single_holder]
                    
 
 // ---- the drone --------------------------------------------------------------------------
@@ -378,6 +378,64 @@ module fit_623() {
     }
 }
 
+// ---- single-axis rig ----------------------------------------------------------------------
+// The simple variant: the drone on one axis between two towers, nothing larger than the bed and
+// every part printed flat. It turns about Y, so a prop never reaches past |y| = 74.5 sin 45 +
+// (prop_reach - 74.5) = 93 whatever the angle; the towers stand just outside that. The pivots
+// are the gimbal's, already proven by pivot_test: tower = outer block, holder ear = inner block.
+s_tower_y = 100;                // tower inner face
+s_ear_y   = s_tower_y - pivot_gap;
+s_axis_h  = 130;                // board to axis: a prop pointing straight down (115) still clears
+s_post_w  = 30;                 // tower width across the axis; also how high it prints
+s_foot    = [60, 70, 8];        // x (from the post's edge), y, thickness
+s_ear     = [32, 12];           // holder ear width (x) and thickness (y)
+
+// One tower, drawn for y > 0; the other is the same part turned round. Feet screw to a board.
+module single_tower() {
+    y0 = s_tower_y; y1 = y0 + ring_w; z0 = -s_axis_h; x0 = -s_post_w / 2;
+    fy0 = (y0 + y1) / 2 - s_foot[1] / 2;
+    difference() {
+        union() {
+            translate([x0, y0, z0]) cube([s_post_w, ring_w, s_axis_h + 15]);                  // post
+            translate([x0, fy0, z0]) cube([s_foot[0], s_foot[1], s_foot[2]]);                  // foot
+            for (m = [0, 1]) translate([0, (y0 + y1) / 2, 0]) mirror([0, m, 0]) translate([0, -(y0 + y1) / 2, 0])
+                hull() {                                                                       // brace
+                    translate([x0, y1 - 0.01, z0]) cube([s_post_w, 0.01, 60]);
+                    translate([x0, fy0 + s_foot[1] - 0.01, z0]) cube([s_post_w, 0.01, s_foot[2]]);
+                }
+        }
+        translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
+        // the seat's point towards +x, which is up as the tower prints on its side
+        translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
+        for (x = [0, 30], y = [fy0 + 8, fy0 + s_foot[1] - 8]) translate([x, y, z0 - 1]) cylinder(d = 4.5, h = 20);
+    }
+}
+
+// Plate under the frame, an arm each way to an ear on the axis. Prints as drawn, plate down.
+module single_holder() {
+    plate = holder_plate; z0 = -drop - plate[2];
+    difference() {
+        union() {
+            translate([-plate[0] / 2, -plate[1] / 2, z0]) cube(plate);
+            translate([-8, -s_ear_y, z0]) cube([16, 2 * s_ear_y, plate[2]]);                    // arms
+            for (m = [0, 1]) mirror([0, m, 0]) translate([-s_ear[0] / 2, s_ear_y - s_ear[1], z0]) cube([s_ear[0], s_ear[1], -z0 + 13]);
+        }
+        for (m = [0, 1]) mirror([0, m, 0]) {
+            translate([0, s_ear_y - s_ear[1] - 1, 0]) rotate([-90, 0, 0]) cylinder(d = m3, h = s_ear[1] + 2);
+            translate([0, s_ear_y - s_ear[1] - 0.01, 0]) rotate([-90, 0, 0]) hex(m3_nut, m3_nut_h);   // nut, inner face
+        }
+        strap_slots();
+    }
+}
+
+module single_assembly() {
+    color("SteelBlue") for (a = [0, 180]) rotate([0, 0, a]) single_tower();
+    color("Tomato") single_holder();
+    color("DimGray") for (a = [0, 180]) rotate([0, 0, a]) translate([0, s_tower_y + ring_w, 0]) rotate([-90, 0, 0]) cylinder(d = 7, h = shim_h + m3_head_h);
+    %translate([-150, -150, -s_axis_h - 18]) cube([300, 300, 18]);   // the board
+    drone_ghost();
+}
+
 // ---- hardware, for the collision check and the picture ----------------------------------
 // Bolt heads with their shims, nuts with the bolt tips past them: everything that moves.
 module splice_hw(r_in, r_out) {
@@ -513,4 +571,10 @@ if (part == "print_all") {
     fit_623();
 } else if (part == "pivot_test") {
     pivot_test();                               // as drawn: holes horizontal, as on the rings
+} else if (part == "single_assembly") {
+    single_assembly();
+} else if (part == "single_tower") {
+    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, -s_tower_y, s_axis_h]) single_tower();   // on its side; print 2
+} else if (part == "single_holder") {
+    translate([0, 0, drop + holder_plate[2]]) single_holder();
 }
