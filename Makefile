@@ -10,7 +10,7 @@ DFU_TIMEOUT ?= 120
 # First USB serial port the board shows up as; override with `make monitor PORT=/dev/cu.usbmodemXXXX`
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 
-.PHONY: help build flash wait-dfu dfu monitor telemetry rig rig-share clean restore-ardupilot test replay
+.PHONY: help build flash wait-dfu dfu monitor telemetry rig rig-share single single-share clean restore-ardupilot test replay
 
 help:
 	@echo "make build              compile into $(ELF)"
@@ -23,6 +23,8 @@ help:
 	@echo "make replay             run Core/Src/attitude.c over a flight log, scored against ArduPilot"
 	@echo "make rig                export the test gimbal's printable parts to hardware/rig/stl/"
 	@echo "make rig-share          pack the STLs into one zip for the printer, in hardware/rig/share/"
+	@echo "make single             export the single-axis stand STLs and picture (hardware/single-rig)"
+	@echo "make single-share       pack hardware/single-rig/share/single-print.zip, after make single"
 	@echo "make clean              delete build/"
 	@echo "make restore-ardupilot  put the ArduPilot backup back on the board, over DFU"
 
@@ -95,7 +97,7 @@ telemetry:
 RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
              holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
              collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
-             fit_test fit_623 pivot_test single_tower single_tower_mirror single_holder
+             fit_test fit_623 pivot_test
 
 rig:
 	@mkdir -p hardware/rig/stl
@@ -105,28 +107,43 @@ rig:
 	done
 
 
-# The zips for whoever prints, gimbal and single-axis: every part once, named with how many to print, split by infill. Run after `make rig`
+# The zip for whoever prints: every part once, named with how many to print, split by infill. Run after `make rig`
 RIG_SHARE = hardware/rig/share
 RIG_PLAIN = 2:outer_ring_pivot 1:outer_ring_top 1:outer_ring_bottom 2:mid_ring_pin 2:mid_ring_bearing 1:holder \
             1:base 1:yaw_cap 8:outer_splice 8:mid_splice 4:spacer_5 3:spacer_2 2:spacer_1
 RIG_SOLID = 2:collar_roll 2:collar_roll_short 2:collar_roll_long 2:collar_pitch 2:collar_pitch_short \
             2:collar_pitch_long 6:shim 2:yaw_spacer
-# The single-axis rig: towers screwed to a board, the gimbal's pivots
-SINGLE_PLAIN = 1:single_tower 1:single_tower_mirror 1:single_holder 4:spacer_5 3:spacer_2 2:spacer_1
-SINGLE_SOLID = 2:collar_pitch 4:shim
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
 	@d=$(RIG_SHARE)/tmp/gimbal-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
 	for e in $(RIG_PLAIN); do cp hardware/rig/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
 	for e in $(RIG_SOLID); do cp hardware/rig/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
 	cp $(RIG_SHARE)/assembly.png $(RIG_SHARE)/print_all.png $$d/ && cp $(RIG_SHARE)/print.txt $$d/README.txt
-	@d=$(RIG_SHARE)/tmp/single-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
-	for e in $(SINGLE_PLAIN); do cp hardware/rig/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
-	for e in $(SINGLE_SOLID); do cp hardware/rig/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
-	cp $(RIG_SHARE)/single-assembly.png $$d/ && cp $(RIG_SHARE)/single-print.txt $$d/README.txt
-	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-print.zip gimbal-print && zip -qrX ../single-print.zip single-print
+	@cd $(RIG_SHARE)/tmp && zip -qrX ../gimbal-print.zip gimbal-print
 	@rm -rf $(RIG_SHARE)/tmp
 	@ls -l $(RIG_SHARE)/*.zip
+
+# The single-axis stand: its own project in hardware/single-rig, the gimbal's proven pivot
+SINGLE = hardware/single-rig
+SINGLE_PLAIN = 1:single_tower 1:single_tower_mirror 1:single_holder 4:spacer_5 3:spacer_2 2:spacer_1
+SINGLE_SOLID = 2:collar_pitch 4:shim
+single:
+	@mkdir -p $(SINGLE)/stl
+	@for e in $(SINGLE_PLAIN) $(SINGLE_SOLID); do p=$${e#*:}; echo "  $$p"; \
+	  openscad -q --export-format binstl -D "part=\"$$p\"" -o $(SINGLE)/stl/$$p.stl $(SINGLE)/single_rig.scad || exit 1; \
+	done
+	@openscad -q -D 'part="assembly"' --camera=0,0,-60,75,0,110,800 --imgsize=1400,1100 -o $(SINGLE)/share/assembly.png $(SINGLE)/single_rig.scad
+
+# Run after `make single`
+single-share:
+	@rm -rf $(SINGLE)/share/tmp $(SINGLE)/share/*.zip
+	@d=$(SINGLE)/share/tmp/single-print; mkdir -p $$d/1_zvychaine $$d/2_sutsilne; \
+	for e in $(SINGLE_PLAIN); do cp $(SINGLE)/stl/$${e#*:}.stl $$d/1_zvychaine/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	for e in $(SINGLE_SOLID); do cp $(SINGLE)/stl/$${e#*:}.stl $$d/2_sutsilne/$${e%%:*}x_$${e#*:}.stl || exit 1; done; \
+	cp $(SINGLE)/share/assembly.png $$d/single-assembly.png && cp $(SINGLE)/share/print.txt $$d/README.txt
+	@cd $(SINGLE)/share/tmp && zip -qrX ../single-print.zip single-print
+	@rm -rf $(SINGLE)/share/tmp
+	@ls -l $(SINGLE)/share/*.zip
 
 clean:
 	rm -rf build

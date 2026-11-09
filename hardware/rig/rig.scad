@@ -9,7 +9,7 @@
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 // Pick a view in Window > Customizer, or edit the line below.
-part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test, single_assembly, single_tower, single_tower_mirror, single_holder]
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test]
                    
 
 // ---- the drone --------------------------------------------------------------------------
@@ -378,80 +378,6 @@ module fit_623() {
     }
 }
 
-// ---- single-axis rig ----------------------------------------------------------------------
-// The simple variant: the drone on one axis between two towers, nothing larger than the bed and
-// every part printed flat. It turns about Y, so a prop disc (r 40.5 on a motor 52.7 out in x and
-// y) never passes |y| = 93, nor 93.5 from the axis in x-z; the towers stand outside the first. The pivots
-// are the gimbal's, already proven by pivot_test: tower = outer block, holder ear = inner block.
-s_tower_y = 100;                // tower inner face
-s_ear_y   = s_tower_y - pivot_gap;
-s_axis_h  = 115;                // table to axis: 21 mm under the props' 93.5 sweep, 16 over the feet
-s_post_w  = 30;                 // tower width across the axis; also how high it prints
-s_foot    = [75, 80, 8];        // x (from the post's far edge), y, thickness: a 45 mm wing for the clamp's 40 x 30 pad
-s_pocket  = [42, 3];           // clamp pad socket in the wing: 42 square takes the 40 x 30 pad either way, 3 deep
-s_ear     = [20, 12];           // holder ear width (x) and thickness (y): narrow, 13 mm from the props
-
-// One tower, drawn for y > 0; the other is its mirror image. Each foot is clamped to the
-// table edge on its wing, right beside the post and outboard of |y| 93 where no prop reaches.
-module single_tower() {
-    y0 = s_tower_y; y1 = y0 + ring_w; z0 = -s_axis_h; x0 = -s_post_w / 2;
-    fy0 = (y0 + y1) / 2 - s_foot[1] / 2;
-    difference() {
-        union() {
-            translate([x0, y0, z0]) cube([s_post_w, ring_w, s_axis_h + 15]);                  // post
-            translate([x0, fy0, z0]) cube([s_foot[0], s_foot[1], s_foot[2]]);                  // foot
-            for (m = [0, 1]) translate([0, (y0 + y1) / 2, 0]) mirror([0, m, 0]) translate([0, -(y0 + y1) / 2, 0])
-                hull() {                                                                       // brace
-                    translate([x0, y1 - 0.01, z0]) cube([s_post_w, 0.01, 60]);
-                    translate([x0, fy0 + s_foot[1] - 14, z0]) cube([s_post_w, 0.01, s_foot[2]]);   // stops short: inboard, a longer one would reach into the props' sweep
-                }
-        }
-        translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
-        // the seat's point towards +x, which is up as the tower prints on its side
-        translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
-        // the clamp's pad slides in from the table edge; outboard of |y| 93, and the table carries it from below
-        translate([s_post_w / 2, s_tower_y, z0 + s_foot[2] - s_pocket[1]]) cube([s_foot[0], s_pocket[0], s_pocket[1] + 1]);
-    }
-}
-
-// Plate under the frame, an arm each way to an ear on the axis. Prints as drawn, plate down.
-module single_holder() {
-    plate = holder_plate; z0 = -drop - plate[2];
-    difference() {
-        union() {
-            translate([-plate[0] / 2, -plate[1] / 2, z0]) cube(plate);
-            translate([-8, -s_ear_y, z0]) cube([16, 2 * s_ear_y, plate[2]]);                    // arms
-            // 12 deep past the frame's body, where only its diagonal arms are: 3x as stiff against thrust
-            for (m = [0, 1]) mirror([0, m, 0]) translate([-8, 44, z0]) cube([16, s_ear_y - 44, 12]);
-            for (m = [0, 1]) mirror([0, m, 0]) translate([-s_ear[0] / 2, s_ear_y - s_ear[1], z0]) cube([s_ear[0], s_ear[1], -z0 + 13]);
-        }
-        for (m = [0, 1]) mirror([0, m, 0]) {
-            translate([0, s_ear_y - s_ear[1] - 1, 0]) rotate([-90, 0, 0]) cylinder(d = m3, h = s_ear[1] + 2);
-            translate([0, s_ear_y - s_ear[1] - 0.01, 0]) rotate([-90, 0, 0]) hex(m3_nut, m3_nut_h);   // nut, inner face
-        }
-        strap_slots();
-    }
-}
-
-// A stand-in F-clamp for the picture: pad 40 x 30 x 10 and the jaw over it, as measured
-module s_clamp() {
-    ex = s_foot[0] - s_post_w / 2; y = s_tower_y + s_pocket[0] / 2; z = -s_axis_h + s_foot[2] - s_pocket[1];
-    translate([s_post_w / 2 + 2, y - 15, z]) cube([40, 30, 10]);                           // pad
-    translate([s_post_w / 2 + 2, y - 8, z + 10]) cube([ex - s_post_w / 2 + 28, 16, 15]);  // jaw
-    translate([ex + 22, y - 8, z - 90]) cube([8, 16, 115]);                               // bar
-    translate([s_post_w / 2 + 2, y - 8, z - s_foot[2] - 18 - 18]) cube([ex - s_post_w / 2 + 28, 16, 14]); // lower jaw
-}
-
-module single_assembly() {
-    // mirrored, not turned round: both wings face the table edge
-    color("SteelBlue") for (m = [0, 1]) mirror([0, m, 0]) single_tower();
-    color("Tomato") single_holder();
-    color("DimGray") for (a = [0, 180]) rotate([0, 0, a]) translate([0, s_tower_y + ring_w, 0]) rotate([-90, 0, 0]) cylinder(d = 7, h = shim_h + m3_head_h);
-    %translate([s_foot[0] - s_post_w / 2 - 400, -300, -s_axis_h - 18]) cube([400, 600, 18]);   // the table, edge at the feet's ends
-    %for (m = [0, 1]) mirror([0, m, 0]) s_clamp();
-    drone_ghost();
-}
-
 // ---- hardware, for the collision check and the picture ----------------------------------
 // Bolt heads with their shims, nuts with the bolt tips past them: everything that moves.
 module splice_hw(r_in, r_out) {
@@ -587,12 +513,4 @@ if (part == "print_all") {
     fit_623();
 } else if (part == "pivot_test") {
     pivot_test();                               // as drawn: holes horizontal, as on the rings
-} else if (part == "single_assembly") {
-    single_assembly();
-} else if (part == "single_tower") {
-    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, -s_tower_y, s_axis_h]) single_tower();   // on its side; print 1
-} else if (part == "single_tower_mirror") {
-    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, s_tower_y, s_axis_h]) mirror([0, 1, 0]) single_tower();   // the other one; print 1
-} else if (part == "single_holder") {
-    translate([0, 0, drop + holder_plate[2]]) single_holder();
 }
