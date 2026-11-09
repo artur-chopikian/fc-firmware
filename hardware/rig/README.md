@@ -162,7 +162,7 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
 
 - **Towers** stand 100 mm either side of the centre: turning about Y, a prop disc never reaches past |y| = 93 mm, nor
   93.5 mm from the axis, at any angle, so they can be far closer than the gimbal's rings. Axis 115 mm above the table:
-  21 mm under the props' sweep, 16 over the feet. Each prints on its side (130 × 125 × 60), the 623 seat horizontal with
+  21 mm under the props' sweep, 16 over the feet. Each prints on its side (130 × 80 × 75), the 623 seat horizontal with
   its teardrop up, as calibrated
 - **Margins**: 6.8 mm from a prop to a tower, 13 to an ear, with the drone square and centred on the plate. Strap it
   on straight: turned 8° on the plate, or 7 mm off-centre along the axis, a prop reaches a tower
@@ -170,9 +170,10 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
   (194 × 44 × 56, fits the bed straight). The arms are 12 deep past the frame's body, 3× as stiff against thrust as
   the plate's 8. The spacers are the gimbal's
 - **Pivots** are exactly the `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut
-- **Base**: the table itself. Each foot ends in a flat 45 × 60 mm tab outboard of its tower, where no prop reaches
-  (|y| 146–191), and each tab is held to the table edge by its own clamp, so two clamps; the axis runs along the edge,
-  382 mm between the tabs' ends. The four 4.5 mm holes per foot still take wood screws, for a board instead. Assemble
+- **Base**: the table itself, the axis along its edge and each tower held by its own clamp, so two clamps. Each foot
+  has a flat 45 × 80 mm wing beside the post, its end at the table edge; the clamp's 40 × 30 pad goes on the wing right
+  beside the post and on its outboard half (|y| ≥ 100), where no prop reaches. The four 4.5 mm holes per foot still
+  take wood screws, for a board instead. Assemble
   the holder between the towers first and clamp the towers after: the holder lines the two bearings up, and with the
   towers placed by it nothing is pushed sideways, so the short and long collars are not needed
 - Roll is tested by strapping the drone on turned 90°; the straps cross both ways

@@ -387,19 +387,18 @@ s_tower_y = 100;                // tower inner face
 s_ear_y   = s_tower_y - pivot_gap;
 s_axis_h  = 115;                // table to axis: 21 mm under the props' 93.5 sweep, 16 over the feet
 s_post_w  = 30;                 // tower width across the axis; also how high it prints
-s_foot    = [60, 80, 8];        // x (from the post's edge), y, thickness
-s_tab     = 45;                 // flat foot past the brace for a clamp, outboard where no prop reaches
+s_foot    = [75, 80, 8];        // x (from the post's far edge), y, thickness: a 45 mm wing for the clamp's 40 x 30 pad
 s_ear     = [20, 12];           // holder ear width (x) and thickness (y): narrow, 13 mm from the props
 
-// One tower, drawn for y > 0; the other is the same part turned round. Each foot is clamped to
-// the table edge by its tab, or screwed to a board.
+// One tower, drawn for y > 0; the other is the same part turned round. Each foot is clamped to the
+// table edge on its wing, right beside the post and outboard of |y| 93 where no prop reaches, or screwed to a board.
 module single_tower() {
     y0 = s_tower_y; y1 = y0 + ring_w; z0 = -s_axis_h; x0 = -s_post_w / 2;
     fy0 = (y0 + y1) / 2 - s_foot[1] / 2;
     difference() {
         union() {
             translate([x0, y0, z0]) cube([s_post_w, ring_w, s_axis_h + 15]);                  // post
-            translate([x0, fy0, z0]) cube([s_foot[0], s_foot[1] + s_tab, s_foot[2]]);          // foot and clamp tab
+            translate([x0, fy0, z0]) cube([s_foot[0], s_foot[1], s_foot[2]]);                  // foot
             for (m = [0, 1]) translate([0, (y0 + y1) / 2, 0]) mirror([0, m, 0]) translate([0, -(y0 + y1) / 2, 0])
                 hull() {                                                                       // brace
                     translate([x0, y1 - 0.01, z0]) cube([s_post_w, 0.01, 60]);
@@ -434,13 +433,13 @@ module single_holder() {
     }
 }
 
-// A stand-in F-clamp on a tab, for the picture only: the real one's size is the shop's
+// A stand-in F-clamp for the picture: pad 40 x 30 x 10 and the jaw over it, as measured
 module s_clamp() {
-    ex = s_foot[0] - s_post_w / 2; y = s_tower_y + ring_w / 2 + s_foot[1] / 2 + s_tab / 2; z = -s_axis_h + s_foot[2];
-    translate([ex - 30, y, z]) cylinder(d = 28, h = 4);                                   // pad
-    translate([ex - 40, y - 8, z + 4]) cube([70, 16, 14]);                                // jaw
-    translate([ex + 22, y - 8, z - 90]) cube([8, 16, 108]);                               // bar
-    translate([ex - 40, y - 8, z - s_foot[2] - 18 - 18]) cube([70, 16, 14]);            // lower jaw
+    ex = s_foot[0] - s_post_w / 2; y = s_tower_y + ring_w + 10; z = -s_axis_h + s_foot[2];
+    translate([s_post_w / 2 + 2, y - 15, z]) cube([40, 30, 10]);                           // pad
+    translate([s_post_w / 2 + 2, y - 8, z + 10]) cube([ex - s_post_w / 2 + 28, 16, 15]);  // jaw
+    translate([ex + 22, y - 8, z - 90]) cube([8, 16, 115]);                               // bar
+    translate([s_post_w / 2 + 2, y - 8, z - s_foot[2] - 18 - 18]) cube([ex - s_post_w / 2 + 28, 16, 14]); // lower jaw
 }
 
 module single_assembly() {
