@@ -157,7 +157,7 @@ one is at hand.
 ## Single-axis variant
 
 The simple one, for when the gimbal's large parts are a problem to print: the drone turns about one axis between two
-towers, and every part is smaller than the bed and prints flat. `make rig` exports `single_tower` and `single_holder`;
+towers, and every part is smaller than the bed and prints flat. `make rig` exports `single_tower`, `single_tower_mirror` and `single_holder`;
 `make rig-share` packs `share/single-print.zip`. In OpenSCAD the view is `single_assembly`.
 
 - **Towers** stand 100 mm either side of the centre: turning about Y, a prop disc never reaches past |y| = 93 mm, nor
@@ -171,8 +171,9 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
   the plate's 8. The spacers are the gimbal's
 - **Pivots** are exactly the `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut
 - **Base**: the table itself, the axis along its edge and each tower held by its own clamp, so two clamps. Each foot
-  has a flat 45 × 80 mm wing beside the post, its end at the table edge; the clamp's 40 × 30 pad goes on the wing right
-  beside the post and on its outboard half (|y| ≥ 100), where no prop reaches. The four 4.5 mm holes per foot still
+  has a flat 45 × 80 mm wing beside the post, its end at the table edge; the clamp's 40 × 30 pad slides into a 42 × 42 × 3
+  socket in the wing, open to the table edge, right beside the post and outboard of |y| 100, where no prop reaches.
+  The two towers are mirror images, so both wings face the same edge. The four 4.5 mm holes per foot still
   take wood screws, for a board instead. Assemble
   the holder between the towers first and clamp the towers after: the holder lines the two bearings up, and with the
   towers placed by it nothing is pushed sideways, so the short and long collars are not needed
@@ -180,7 +181,7 @@ towers, and every part is smaller than the bed and prints flat. `make rig` expor
 
 | Part | Count |
 |------|------:|
-| `single_tower` | 2 |
+| `single_tower` · `single_tower_mirror` (a left and a right: mirrored so both wings face the table edge) | 1 · 1 |
 | `single_holder` | 1 |
 | `collar_pitch` (100 %) | 2 |
 | `shim` (100 %) | 2 (+2 spare) |

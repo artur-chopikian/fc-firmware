@@ -9,7 +9,7 @@
 // See it whole:     open in OpenSCAD and press F5 (part = "assembly").
 
 // Pick a view in Window > Customizer, or edit the line below.
-part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test, single_assembly, single_tower, single_holder]
+part = "assembly"; // [assembly, print_all, outer_ring_pivot, outer_ring_top, outer_ring_bottom, mid_ring_pin, mid_ring_bearing, holder, base, yaw_cap, outer_splice, mid_splice, collar_roll, collar_roll_short, collar_roll_long, collar_pitch, collar_pitch_short, collar_pitch_long, shim, yaw_spacer, spacer_5, spacer_2, spacer_1, fit_test, fit_623, pivot_test, single_assembly, single_tower, single_tower_mirror, single_holder]
                    
 
 // ---- the drone --------------------------------------------------------------------------
@@ -388,6 +388,7 @@ s_ear_y   = s_tower_y - pivot_gap;
 s_axis_h  = 115;                // table to axis: 21 mm under the props' 93.5 sweep, 16 over the feet
 s_post_w  = 30;                 // tower width across the axis; also how high it prints
 s_foot    = [75, 80, 8];        // x (from the post's far edge), y, thickness: a 45 mm wing for the clamp's 40 x 30 pad
+s_pocket  = [42, 3];           // clamp pad socket in the wing: 42 square takes the 40 x 30 pad either way, 3 deep
 s_ear     = [20, 12];           // holder ear width (x) and thickness (y): narrow, 13 mm from the props
 
 // One tower, drawn for y > 0; the other is the same part turned round. Each foot is clamped to the
@@ -408,6 +409,8 @@ module single_tower() {
         translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
         // the seat's point towards +x, which is up as the tower prints on its side
         translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
+        // the clamp's pad slides in from the table edge; outboard of |y| 93, and the table carries it from below
+        translate([s_post_w / 2, s_tower_y, z0 + s_foot[2] - s_pocket[1]]) cube([s_foot[0], s_pocket[0], s_pocket[1] + 1]);
         // wood screws, clear of the post and braces and not under the holder arms, which block x = 0 inboard
         for (p = [[0, s_foot[1] - 7], [32, 7], [32, s_foot[1] / 2], [32, s_foot[1] - 7]])
             translate([p[0], fy0 + p[1], z0 - 1]) cylinder(d = 4.5, h = s_foot[2] + 2);
@@ -435,7 +438,7 @@ module single_holder() {
 
 // A stand-in F-clamp for the picture: pad 40 x 30 x 10 and the jaw over it, as measured
 module s_clamp() {
-    ex = s_foot[0] - s_post_w / 2; y = s_tower_y + ring_w + 10; z = -s_axis_h + s_foot[2];
+    ex = s_foot[0] - s_post_w / 2; y = s_tower_y + s_pocket[0] / 2; z = -s_axis_h + s_foot[2] - s_pocket[1];
     translate([s_post_w / 2 + 2, y - 15, z]) cube([40, 30, 10]);                           // pad
     translate([s_post_w / 2 + 2, y - 8, z + 10]) cube([ex - s_post_w / 2 + 28, 16, 15]);  // jaw
     translate([ex + 22, y - 8, z - 90]) cube([8, 16, 115]);                               // bar
@@ -443,7 +446,8 @@ module s_clamp() {
 }
 
 module single_assembly() {
-    color("SteelBlue") for (a = [0, 180]) rotate([0, 0, a]) single_tower();
+    // mirrored, not turned round: both wings face the table edge
+    color("SteelBlue") for (m = [0, 1]) mirror([0, m, 0]) single_tower();
     color("Tomato") single_holder();
     color("DimGray") for (a = [0, 180]) rotate([0, 0, a]) translate([0, s_tower_y + ring_w, 0]) rotate([-90, 0, 0]) cylinder(d = 7, h = shim_h + m3_head_h);
     %translate([s_foot[0] - s_post_w / 2 - 400, -300, -s_axis_h - 18]) cube([400, 600, 18]);   // the table, edge at the feet's ends
@@ -589,7 +593,9 @@ if (part == "print_all") {
 } else if (part == "single_assembly") {
     single_assembly();
 } else if (part == "single_tower") {
-    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, -s_tower_y, s_axis_h]) single_tower();   // on its side; print 2
+    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, -s_tower_y, s_axis_h]) single_tower();   // on its side; print 1
+} else if (part == "single_tower_mirror") {
+    translate([0, 0, s_post_w / 2]) rotate([0, -90, 0]) translate([0, s_tower_y, s_axis_h]) mirror([0, 1, 0]) single_tower();   // the other one; print 1
 } else if (part == "single_holder") {
     translate([0, 0, drop + holder_plate[2]]) single_holder();
 }

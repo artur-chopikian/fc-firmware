@@ -95,7 +95,7 @@ telemetry:
 RIG_PARTS := outer_ring_pivot outer_ring_top outer_ring_bottom mid_ring_pin mid_ring_bearing \
              holder base yaw_cap outer_splice mid_splice collar_roll collar_roll_short collar_roll_long \
              collar_pitch collar_pitch_short collar_pitch_long shim yaw_spacer spacer_5 spacer_2 spacer_1 \
-             fit_test fit_623 pivot_test single_tower single_holder
+             fit_test fit_623 pivot_test single_tower single_tower_mirror single_holder
 
 rig:
 	@mkdir -p hardware/rig/stl
@@ -112,7 +112,7 @@ RIG_PLAIN = 2:outer_ring_pivot 1:outer_ring_top 1:outer_ring_bottom 2:mid_ring_p
 RIG_SOLID = 2:collar_roll 2:collar_roll_short 2:collar_roll_long 2:collar_pitch 2:collar_pitch_short \
             2:collar_pitch_long 6:shim 2:yaw_spacer
 # The single-axis rig: towers screwed to a board, the gimbal's pivots
-SINGLE_PLAIN = 2:single_tower 1:single_holder 4:spacer_5 3:spacer_2 2:spacer_1
+SINGLE_PLAIN = 1:single_tower 1:single_tower_mirror 1:single_holder 4:spacer_5 3:spacer_2 2:spacer_1
 SINGLE_SOLID = 2:collar_pitch 4:shim
 rig-share:
 	@rm -rf $(RIG_SHARE)/tmp $(RIG_SHARE)/*.zip
