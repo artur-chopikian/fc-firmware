@@ -380,15 +380,15 @@ module fit_623() {
 
 // ---- single-axis rig ----------------------------------------------------------------------
 // The simple variant: the drone on one axis between two towers, nothing larger than the bed and
-// every part printed flat. It turns about Y, so a prop never reaches past |y| = 74.5 sin 45 +
-// (prop_reach - 74.5) = 93 whatever the angle; the towers stand just outside that. The pivots
+// every part printed flat. It turns about Y, so a prop disc (r 40.5 on a motor 52.7 out in x and
+// y) never passes |y| = 93, nor 93.5 from the axis in x-z; the towers stand outside the first. The pivots
 // are the gimbal's, already proven by pivot_test: tower = outer block, holder ear = inner block.
 s_tower_y = 100;                // tower inner face
 s_ear_y   = s_tower_y - pivot_gap;
-s_axis_h  = 130;                // board to axis: a prop pointing straight down (115) still clears
+s_axis_h  = 115;                // board to axis: 21 mm under the props' 93.5 sweep, 16 over the feet
 s_post_w  = 30;                 // tower width across the axis; also how high it prints
 s_foot    = [60, 80, 8];        // x (from the post's edge), y, thickness
-s_ear     = [32, 12];           // holder ear width (x) and thickness (y)
+s_ear     = [20, 12];           // holder ear width (x) and thickness (y): narrow, 13 mm from the props
 
 // One tower, drawn for y > 0; the other is the same part turned round. Feet screw to a board.
 module single_tower() {
@@ -407,7 +407,8 @@ module single_tower() {
         translate([0, y0 - 1, 0]) rotate([-90, 0, 0]) cylinder(d = brg_pass, h = ring_w + 2);
         // the seat's point towards +x, which is up as the tower prints on its side
         translate([0, y1 - brg_w, 0]) rotate([-90, 0, 0]) rotate([0, 0, 180]) tear(brg_d, brg_w + 1);
-        for (p = [[0, 7], [0, s_foot[1] - 7], [32, s_foot[1] / 2 - 20], [32, s_foot[1] / 2 + 20]])   // wood screws, all clear of the post
+        // wood screws, clear of the post and braces and not under the holder arms, which block x = 0 inboard
+        for (p = [[0, s_foot[1] - 7], [32, 7], [32, s_foot[1] / 2], [32, s_foot[1] - 7]])
             translate([p[0], fy0 + p[1], z0 - 1]) cylinder(d = 4.5, h = s_foot[2] + 2);
     }
 }
@@ -419,6 +420,8 @@ module single_holder() {
         union() {
             translate([-plate[0] / 2, -plate[1] / 2, z0]) cube(plate);
             translate([-8, -s_ear_y, z0]) cube([16, 2 * s_ear_y, plate[2]]);                    // arms
+            // 12 deep past the frame's body, where only its diagonal arms are: 3x as stiff against thrust
+            for (m = [0, 1]) mirror([0, m, 0]) translate([-8, 44, z0]) cube([16, s_ear_y - 44, 12]);
             for (m = [0, 1]) mirror([0, m, 0]) translate([-s_ear[0] / 2, s_ear_y - s_ear[1], z0]) cube([s_ear[0], s_ear[1], -z0 + 13]);
         }
         for (m = [0, 1]) mirror([0, m, 0]) {

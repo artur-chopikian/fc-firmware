@@ -160,14 +160,18 @@ The simple one, for when the gimbal's large parts are a problem to print: the dr
 towers, and every part is smaller than the bed and prints flat. `make rig` exports `single_tower` and `single_holder`;
 `make rig-share` packs `share/single-print.zip`. In OpenSCAD the view is `single_assembly`.
 
-- **Towers** stand 100 mm either side of the centre: turning about Y, a prop never reaches past |y| = 93 mm at any
-  angle, so they can be far closer than the gimbal's rings. Axis 130 mm above the board, so a prop pointing straight
-  down (115 mm) clears it. Each prints on its side (145 × 80 × 60), the 623 seat horizontal with its teardrop up, as
-  calibrated
-- **Holder**: the gimbal holder's plate, strap slots and `drop`, with an arm each way to an ear on the axis
-  (194 × 44 × 56, fits the bed straight). The spacers are the gimbal's
+- **Towers** stand 100 mm either side of the centre: turning about Y, a prop disc never reaches past |y| = 93 mm, nor
+  93.5 mm from the axis, at any angle, so they can be far closer than the gimbal's rings. Axis 115 mm above the board:
+  21 mm under the props' sweep, 16 over the feet. Each prints on its side (130 × 80 × 60), the 623 seat horizontal with
+  its teardrop up, as calibrated
+- **Margins**: 6.8 mm from a prop to a tower, 13 to an ear, with the drone square and centred on the plate. Strap it
+  on straight: turned 8° on the plate, or 7 mm off-centre along the axis, a prop reaches a tower
+- **Holder**: the gimbal holder's plate, strap slots and `drop`, with an arm each way to a 20 mm ear on the axis
+  (194 × 44 × 56, fits the bed straight). The arms are 12 deep past the frame's body, 3× as stiff against thrust as
+  the plate's 8. The spacers are the gimbal's
 - **Pivots** are exactly the `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut
-- **Base**: a board, about 300 × 120 mm or larger, the towers screwed to it with four wood screws each (4.5 mm holes, clear of the post and braces),
+- **Base**: a board at least 300 × 120 mm (the feet span 292; 320 or more is easier), the towers screwed to it with four
+  wood screws each (4.5 mm holes, clear of the post and braces and of the holder's arms above),
   the board clamped to the table. Assemble the holder between the towers first and screw the towers down after: the
   holder lines the two bearings up, and with the towers placed by it nothing is clamped sideways, so the short and long
   collars are not needed
