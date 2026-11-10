@@ -15,8 +15,9 @@ Everything is a parameter in `single_rig.scad`; open it in OpenSCAD and press F5
 - **Holder**: the gimbal holder's plate, strap slots and `drop`, with an arm each way to a 20 mm ear on the axis
   (194 × 44 × 56, fits the bed straight). The arms are 12 deep past the frame's body, 3× as stiff against thrust as
   the plate's 8
-- **Pivots** are exactly the gimbal's `pivot_test` stack, with its fit values: M3 × 35, `shim`, 623 in the tower,
-  `collar_pitch`, ear, nut
+- **Pivots** are exactly the gimbal's `pivot_test` stack: M3 × 35, `shim`, 623 in the tower, `collar_pitch`, ear, nut.
+  The fit values are the gimbal's except the 623 seat, 10.3 not 10.2: a print shop makes it with no test piece first,
+  and most printers make holes small. A loose bearing takes a drop of CA or epoxy on the outer race only
 - **Base**: the table itself, the axis along its edge and each tower held by its own clamp, so two clamps. Each foot
   has a flat 45 × 80 mm wing beside the post, its end at the table edge; the clamp's 40 × 30 pad slides into a
   42 × 42 × 3 socket in the wing, open to the table edge, right beside the post and outboard of |y| 100, where no prop

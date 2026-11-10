@@ -10,8 +10,10 @@
 
 part = "assembly"; // [assembly, single_tower, single_tower_mirror, single_holder, collar_pitch, shim, spacer_5, spacer_2, spacer_1]
 
-// ---- fit values: the same as ../rig/rig.scad, from fit_test on the friend's Ender 3 SE in PETG
-brg_d        = 10.2;  brg_w = 4;      // 623 seat: a press fit
+// ---- fit values: from fit_test on the friend's Ender 3 SE in PETG (../rig/rig.scad), except the seat
+// Printed by a shop with no test piece first, so the seat errs loose: most printers make holes small,
+// and a loose 623 takes a drop of glue, where one that won't go in means reprinting the tower.
+brg_d        = 10.3;  brg_w = 4;      // 623 seat: 10.2 was a finger press there, 10.3 fell out
 brg_pass     = 8.0;                   // past the seat: holds the outer race, clears the collar
 inner_touch  = 4.8;                   // what may touch a 623 inner ring (abutment 4.2-5.1)
 m3           = 3.4;                   // M3 clearance hole
