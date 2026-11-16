@@ -7,7 +7,7 @@
 static volatile uint8_t armed = 0;
 static uint8_t arm_allowed = 0;
 
-void arming_update(uint32_t now_ms) {
+void arming_update(uint32_t now_ms, uint8_t level) {
     uint8_t link = crsf_link_ok(now_ms);
     uint16_t sw = crsf_channel(4);
     uint16_t thr = crsf_channel(2);
@@ -24,6 +24,9 @@ void arming_update(uint32_t now_ms) {
         return;
     }
 
+    if (!armed && arm_allowed && !level) {
+        arm_allowed = 0;
+    }
     if (!armed && arm_allowed && thr < THROTTLE_LOW) {
         armed = 1;
     }
