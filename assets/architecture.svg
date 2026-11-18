@@ -275,13 +275,13 @@
 <rect class="mask" x="412" y="260" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="260" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="280">02</text>
-<text class="t-name" x="444" y="281">Gyro low-pass</text>
-<text class="t-sub" x="596" y="280">1st order, α 0.24, ~100 Hz</text>
+<text class="t-name" x="444" y="281">Gyro notch + low-pass</text>
+<text class="t-sub" x="596" y="280">notch ~390 Hz ∝ √thr, α 0.24</text>
 <rect class="mask" x="412" y="300" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="300" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="320">03</text>
 <text class="t-name" x="444" y="321">Gyro calibration</text>
-<text class="t-sub" x="596" y="320">1000 samples at boot → bias</text>
+<text class="t-sub" x="596" y="320">1000 still samples → bias</text>
 <rect class="mask" x="412" y="340" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="340" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="360">04</text>
@@ -291,7 +291,7 @@
 <rect class="r" x="412" y="380" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="400">05</text>
 <text class="t-name" x="444" y="401">Arming / failsafe</text>
-<text class="t-sub" x="596" y="400">no link for 0.5 s → disarm</text>
+<text class="t-sub" x="596" y="400">arm &lt; 25° tilt; no link 0.5 s → off</text>
 <rect class="mask" x="412" y="420" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="420" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="440">06</text>
@@ -306,7 +306,7 @@
 <rect class="r" x="412" y="500" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="520">08</text>
 <text class="t-name" x="444" y="521">Mixer</text>
-<text class="t-sub" x="596" y="520">quad X, rig ceiling 0.55</text>
+<text class="t-sub" x="596" y="520">quad X, rig ceiling 0.65</text>
 <rect class="mask" x="412" y="540" width="392" height="32" rx="4"/>
 <rect class="r" x="412" y="540" width="392" height="32" rx="4"/>
 <text class="t-num" x="421" y="560">09</text>

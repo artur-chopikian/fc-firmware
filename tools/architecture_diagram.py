@@ -54,13 +54,13 @@ NAME, SUB, LAB = 14, 11, 10
 # Loop rows: name, detail. Order is the order in main.c.
 CYCLE = [
     ("Take sample", "copy imu_raw, clear flag"),
-    ("Gyro low-pass", "1st order, α 0.24, ~100 Hz"),
-    ("Gyro calibration", "1000 samples at boot → bias"),
+    ("Gyro notch + low-pass", "notch ~390 Hz ∝ √thr, α 0.24"),
+    ("Gyro calibration", "1000 still samples → bias"),
     ("Attitude", "complementary, gyro + accel"),
-    ("Arming / failsafe", "no link for 0.5 s → disarm"),
+    ("Arming / failsafe", "arm < 25° tilt; no link 0.5 s → off"),
     ("Sticks → setpoints", "ch 8: acro or angle mode"),
     ("Rate PID × 3", "D on gyro, I clamped"),
-    ("Mixer", "quad X, rig ceiling 0.55"),
+    ("Mixer", "quad X, rig ceiling 0.65"),
     ("Motor outputs", "1000–2000 µs, idle 0.07"),
     ("Blackbox record", "armed only: blackbox_frame"),
     ("SD log poll", "sdlog_poll(): never waits"),

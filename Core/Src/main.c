@@ -46,6 +46,8 @@
 #include "usb_device.h"
 #include "usb_mode.h"
 #include "sdcard.h"
+#include "notch.h"
+#include <math.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -72,6 +74,13 @@ typedef struct {
 
 /* USER CODE BEGIN PV */
 static const float GYRO_LPF_ALPHA = 0.24f; // ~100 Hz cutoff at 2 kHz; placeholder, tune in Stage 5
+// Motor noise notch, ahead of the low-pass. The noise follows motor speed, ~sqrt(throttle):
+// 390 Hz at the 0.36 hover in LOG0009, 300 Hz at 0.23. ArduPilot ran the same on this
+// aircraft (INS_HNTCH, throttle-based); without it roll D carried the noise into the motors.
+static const float NOTCH_HOVER_HZ = 390.0f;
+static const float NOTCH_HOVER_THR = 0.36f;
+static const float NOTCH_MIN_THR = 0.18f;   // floor, ~275 Hz: below it the noise is negligible
+static const float NOTCH_WIDTH = 0.25f;     // of the centre: covers the motors' spread, 2 deg of lag at 50 Hz
 
 // Sensor LSB to SI units for the attitude filter: 16.4 LSB per deg/s (DS-000347 Table 1),
 // 2048 LSB per g at +-16 g (as Betaflight's icm426xx driver has it)
@@ -86,7 +95,14 @@ static uint32_t att_tick;   // tick of the last sample the filter got
 // Gyro bias: the average of the first samples after boot, taken while the board stands still
 static const uint32_t GYRO_CAL_SAMPLES = 1000; // 0.5 s at 2 kHz
 static int32_t gyro_cal_sum[3];                // 1000 int16_t values overflow an int16_t
+static int64_t gyro_cal_sq[3];                 // sum of squares, for the spread
 static uint32_t gyro_cal_count;
+// Moved during the calibration, the bias takes the motion in: 4 deg/s of it read as 38 deg of roll
+// on the ground in LOG0012, and angle mode flipped it on take-off. At rest the spread is under
+// 0.9 deg/s per 0.5 s even with motors idling (LOG0010-12); a hand moves far more.
+static const float GYRO_CAL_MAX_SD = 2.0f * 16.4f; // LSB
+// Betaflight's small_angle: the estimate must be near level to arm, whatever made it wrong
+static const float ARM_MAX_TILT = 25.0f;           // deg
 static float gyro_bias[3];                     // sensor LSB
 
 // Rate loop. Starting gains are ArduPilot's for this aircraft (backup/params), moved
@@ -106,13 +122,13 @@ static const float ANGLE_P = 4.5f;          // deg/s per deg of error, ATC_ANG_R
 // Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
 // for both until they are split. 0.05 felt weak on the bench.
 static const float MOTOR_IDLE = 0.07f;
-// Rig mode, on until free flight: the gimbal is not built for full thrust. Hover on this
-// aircraft was ~1370 us in ArduPilot's logs (RCOU, log_9/10/12), 0.32 on our scale.
+// Rig mode, kept for the first free hovers: capped power. Hover was 0.32 in ArduPilot's logs
+// (RCOU, log_9/10/12) and 0.32-0.37 in our first flight, where a 0.40 cap left no room to climb.
 #define RIG_MODE 1
-static const float THROTTLE_MAX = RIG_MODE ? 0.40f : 1.0f; // full stick, a little over hover
+static const float THROTTLE_MAX = RIG_MODE ? 0.50f : 1.0f; // full stick, room to climb
 // Per motor, after the mixer: capping throttle alone is not enough, I can add 0.25 an axis.
-// 0.55 is 1581 us, 100 over the highest single motor in those hovers.
-static const float MOTOR_MAX = RIG_MODE ? 0.55f : 1.0f;
+// 0.15 over THROTTLE_MAX for corrections; 0.65 is 1675 us.
+static const float MOTOR_MAX = RIG_MODE ? 0.65f : 1.0f;
 
 static struct pid pid_roll, pid_pitch, pid_yaw; // written and read by the loop only
 
@@ -126,6 +142,8 @@ static char text[320];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
+static struct notch_coef gyro_notch;
+static struct notch_state notch_x, notch_y, notch_z;
 
 static volatile imu_sample_t imu_raw; // written by the TIM6 ISR, read by the loop
 static volatile uint8_t gyro_ready; // ISR raises it, the loop clears it under a critical section
@@ -289,7 +307,9 @@ int main(void)
   imu_init();
   attitude_init(&att);
   //                     kp                   ki                   kd                    d filter      I limit
-  pid_init(&pid_roll,  0.09f  * AP_TO_OURS, 0.09f  * AP_TO_OURS, 0.001f * AP_TO_OURS, D_ALPHA_30HZ, I_LIMIT);
+  // Roll P and D under ArduPilot's: roll sat at its stability edge at ~50 Hz, P and D in equal
+  // parts (LOG0008 60 deg/s; D halved, LOG0009 9; LOG0010 43). 0.7 was quiet (LOG0011, 13); now 0.8
+  pid_init(&pid_roll,  0.072f * AP_TO_OURS, 0.09f  * AP_TO_OURS, 0.0004f * AP_TO_OURS, D_ALPHA_30HZ, I_LIMIT);
   pid_init(&pid_pitch, 0.135f * AP_TO_OURS, 0.135f * AP_TO_OURS, 0.002f * AP_TO_OURS, D_ALPHA_30HZ, I_LIMIT);
   pid_init(&pid_yaw,   0.18f  * AP_TO_OURS, 0.018f * AP_TO_OURS, 0.0f,                1.0f,         I_LIMIT);
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // enable the trace block that contains DWT
@@ -322,9 +342,12 @@ int main(void)
         __enable_irq();
 
         if (have) {
-            gx_f = gx_f + GYRO_LPF_ALPHA * (s.x - gx_f);
-            gy_f = gy_f + GYRO_LPF_ALPHA * (s.y - gy_f);
-            gz_f = gz_f + GYRO_LPF_ALPHA * (s.z - gz_f);
+            // Last cycle's throttle: this cycle's is read from the sticks further down
+            const float notch_hz = NOTCH_HOVER_HZ * sqrtf(fmaxf(throttle, NOTCH_MIN_THR) / NOTCH_HOVER_THR);
+            notch_set(&gyro_notch, notch_hz, NOTCH_WIDTH * notch_hz, 1.0f / LOOP_DT);
+            gx_f = gx_f + GYRO_LPF_ALPHA * (notch_apply(&gyro_notch, &notch_x, (float) s.x) - gx_f);
+            gy_f = gy_f + GYRO_LPF_ALPHA * (notch_apply(&gyro_notch, &notch_y, (float) s.y) - gy_f);
+            gz_f = gz_f + GYRO_LPF_ALPHA * (notch_apply(&gyro_notch, &notch_z, (float) s.z) - gz_f);
 
             // dt from the ticks, not a constant: a sample the loop missed makes this step 1 ms
             const float dt = (float) (s.tick - att_tick) * LOOP_DT;
@@ -334,13 +357,26 @@ int main(void)
             // build the bias. Only the filter waits for it: arming, motors and the watchdog
             // below run every cycle, or the 50 ms watchdog bites during the 0.5 s.
             if (gyro_cal_count < GYRO_CAL_SAMPLES) {
-                gyro_cal_sum[0] += s.x;
-                gyro_cal_sum[1] += s.y;
-                gyro_cal_sum[2] += s.z;
+                const int16_t v[3] = {s.x, s.y, s.z};
+                for (int i = 0; i < 3; i++) {
+                    gyro_cal_sum[i] += v[i];
+                    gyro_cal_sq[i] += (int32_t) v[i] * v[i];
+                }
                 gyro_cal_count++;
                 if (gyro_cal_count == GYRO_CAL_SAMPLES) {
+                    uint8_t still = 1;
                     for (int i = 0; i < 3; i++) {
-                        gyro_bias[i] = (float) gyro_cal_sum[i] / (float) GYRO_CAL_SAMPLES;
+                        const float mean = (float) gyro_cal_sum[i] / (float) GYRO_CAL_SAMPLES;
+                        const float var = (float) gyro_cal_sq[i] / (float) GYRO_CAL_SAMPLES - mean * mean;
+                        still = still && var < GYRO_CAL_MAX_SD * GYRO_CAL_MAX_SD;
+                        gyro_bias[i] = mean;
+                    }
+                    if (!still) { // start over until it lies still
+                        gyro_cal_count = 0;
+                        for (int i = 0; i < 3; i++) {
+                            gyro_cal_sum[i] = 0;
+                            gyro_cal_sq[i] = 0;
+                        }
                     }
                 }
             } else {
@@ -359,7 +395,9 @@ int main(void)
             }
             // No arming before the gyro bias is known: `armed` stays 0 until then
             if (gyro_cal_count >= GYRO_CAL_SAMPLES) {
-                arming_update(now_ms);
+                const uint8_t level = fabsf(att.roll * RAD_TO_DEG) < ARM_MAX_TILT &&
+                                      fabsf(att.pitch * RAD_TO_DEG) < ARM_MAX_TILT;
+                arming_update(now_ms, level);
             }
 
             // Sticks to setpoints. Stick forward reads high but nose down is - pitch, hence

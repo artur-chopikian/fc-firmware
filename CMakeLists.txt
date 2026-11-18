@@ -53,6 +53,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Src/mixer.c
         Core/Inc/pid.h
         Core/Src/pid.c
+        Core/Inc/notch.h
+        Core/Src/notch.c
         Core/Inc/angle.h
         Core/Src/angle.c
         Core/Inc/sdcard.h
