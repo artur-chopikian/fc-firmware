@@ -118,6 +118,8 @@ static const float I_LIMIT = 0.25f;         // ATC_RAT_xxx_IMAX 0.5, on our scal
 static const uint8_t MODE_CH = 7;
 static const float ANGLE_MAX = 30.0f;       // deg at full stick, ATC_ANGLE_MAX
 static const float ANGLE_P = 4.5f;          // deg/s per deg of error, ATC_ANG_RLL/PIT_P
+static const float HEADING_P = 5.5f;        // deg/s per deg of heading error, ATC_ANG_YAW_P
+static const float HEADING_ERR_MAX = 30.0f; // deg: a nose knocked further round is not pulled all the way back
 // Armed motors never drop below this: a stopped motor restarts late and may desync.
 // Between ArduPilot's MOT_SPIN_ARM 0.05 (ground) and MOT_SPIN_MIN 0.1 (flight): one value
 // for both until they are split. 0.05 felt weak on the bench.
@@ -142,6 +144,7 @@ static char text[320];
 static volatile uint32_t ticks = 0;
 
 static float gx_f = 0, gy_f = 0, gz_f = 0; // filter state: written and read by the loop only
+static float heading_err; // deg the nose has turned away from where the yaw stick led it
 static struct notch_coef gyro_notch;
 static struct notch_state notch_x, notch_y, notch_z;
 
@@ -415,6 +418,15 @@ int main(void)
                     : rp_stick[i] * RATE_RP_MAX;
             }
             setpoint[2] = stick(3) * RATE_Y_MAX;
+            // Heading hold in angle mode, as ArduPilot's STABILIZE. A rate loop alone let a
+            // steady prop-torque imbalance turn the nose ~1.7 deg/s (LOG0013-0015).
+            const float yaw_rate = (gz_f - gyro_bias[2]) / 16.4f;
+            if (angle_mode) {
+                heading_err = clampf(heading_err + (setpoint[2] - yaw_rate) * dt, -HEADING_ERR_MAX, HEADING_ERR_MAX);
+                setpoint[2] = clampf(setpoint[2] + HEADING_P * heading_err, -RATE_Y_MAX, RATE_Y_MAX);
+            } else {
+                heading_err = 0.0f;
+            }
             // Scaled, not clipped, so the whole stick travel stays useful on the rig. Clamped
             // before the scaling: after it, 0..1 would let 1.011 x 0.40 = 0.404 through.
             const float thr_stick = ((float) crsf_to_us(crsf_channel(2)) - 1000.0f) / 1000.0f;
@@ -432,7 +444,7 @@ int main(void)
             // so prev_measurement stays current and D sees no jump at arming.
             correction[0] = pid_update(&pid_roll, setpoint[0], (gx_f - gyro_bias[0]) / 16.4f, dt);
             correction[1] = pid_update(&pid_pitch, setpoint[1], (gy_f - gyro_bias[1]) / 16.4f, dt);
-            correction[2] = pid_update(&pid_yaw, setpoint[2], (gz_f - gyro_bias[2]) / 16.4f, dt);
+            correction[2] = pid_update(&pid_yaw, setpoint[2], yaw_rate, dt);
 
             // On the ground nothing accumulates and the motors do not answer the gyro:
             // otherwise I winds up while the aircraft is handled and jolts at take-off.
@@ -440,6 +452,7 @@ int main(void)
                 pid_reset(&pid_roll);
                 pid_reset(&pid_pitch);
                 pid_reset(&pid_yaw);
+                heading_err = 0.0f;
                 for (int i = 0; i < 3; i++) {
                     correction[i] = 0.0f;
                 }
