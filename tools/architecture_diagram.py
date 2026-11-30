@@ -2,7 +2,7 @@
 """Draw the firmware architecture diagram as standalone SVG, light and dark.
 
     python3 tools/architecture_diagram.py               # assets/architecture{,-dark}.svg
-    python3 tools/architecture_diagram.py --html docs/diagrams/system-architecture.html
+    python3 tools/architecture_diagram.py --html architecture.html
 
 The SVGs are made to be shown as <img> in README.md: one embedded <style>, system fonts,
 no scripts or external files - GitHub's image proxy would block them. Every box and arrow

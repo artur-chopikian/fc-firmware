@@ -7,7 +7,7 @@
 //
 // Before using it, TIM5 (and TIM8, for M1 or M2) has to be put on DShot timing in the .ioc:
 // Prescaler 0, Counter Period 799, Pulse 0. Both are at 239 / 3999 here, which is 250 Hz PWM.
-// docs/notes/stages/4-motors-pwm.md has the whole procedure.
+// guides/reverse-esc-direction.md has the whole procedure.
 
 #define DSHOT_BUF_LEN 19   // 1 pre-bit + 16 data bits + 2 post-bits
 #define DSHOT_BIT_1  600   // 75 % of 800 ticks
